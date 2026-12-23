@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Коллекция — игры, фильмы и книги</title>
+  <meta name="description" content="Таблица пройденных игр, фильмов и книг: поиск, сортировка и переключение между листами.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"><span class="glow g1"></span><span class="glow g2"></span></div>
+
+  <header class="top" id="top">
+    <div class="top-in">
+      <a class="brand" href="./">
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+          <rect x="2" y="2" width="36" height="36" rx="10" fill="url(#brand-grad)"/>
+          <path d="M12 14h16M12 20h16M12 26h10" stroke="#07111c" stroke-width="3" stroke-linecap="round"/>
+          <defs>
+            <linearGradient id="brand-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#34F2E8"/>
+              <stop offset="1" stop-color="#377BB6"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <span>Моя<b>Коллекция</b></span>
+      </a>
+      <nav class="main-nav" aria-label="Разделы">
+        <a href="#table" aria-current="page">Таблица</a>
+      </nav>
+      <div class="top-actions">
+        <a class="src-link" id="source-link" href="https://docs.google.com/spreadsheets/d/1w5tKf0cTp1uAwBkfkNtUHlVbfncU89tynyqSj23F14A/edit" target="_blank" rel="noopener">Google Таблица</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="table">
+    <section class="hero">
+      <h1>Все записи в одном месте</h1>
+      <p class="hero-sub">Игры, фильмы и книги. Выберите лист, найдите нужное и отсортируйте таблицу.</p>
+      <div class="stats" id="stats" aria-live="polite"></div>
+    </section>
+
+    <section class="panel">
+      <div class="tabs" id="tabs" role="tablist" aria-label="Листы таблицы"></div>
+
+      <div class="toolbar">
+        <label class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="search" type="search" placeholder="Поиск по таблице…" autocomplete="off" spellcheck="false" aria-label="Поиск">
+          <button class="clear" id="clear-search" type="button" aria-label="Очистить поиск" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </label>
+        <div class="toolbar-right">
+          <select id="sort-select" aria-label="Сортировка" hidden></select>
+          <span class="hint">Кликните по заголовку столбца, чтобы отсортировать</span>
+        </div>
+      </div>
+
+      <div class="table-wrap" id="table-wrap">
+        <div class="loading" id="loading">Загрузка данных…</div>
+        <table id="data-table" hidden>
+          <thead id="thead"></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div class="empty" id="empty" hidden>
+          <strong>Ничего не найдено</strong>
+          <span>Попробуйте изменить запрос или выбрать другой лист.</span>
+          <button type="button" id="reset-filters">Сбросить поиск</button>
+        </div>
+      </div>
+
+      <div class="table-foot">
+        <span id="count" aria-live="polite"></span>
+        <span id="updated"></span>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="foot-in">
+      <span>Данные взяты из открытой Google Таблицы.</span>
+      <a href="https://docs.google.com/spreadsheets/d/1w5tKf0cTp1uAwBkfkNtUHlVbfncU89tynyqSj23F14A/edit" target="_blank" rel="noopener">Источник</a>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
