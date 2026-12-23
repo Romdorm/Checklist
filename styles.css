@@ -61,6 +61,8 @@ main { flex: 1; width: 100%; max-width: calc(var(--wrap) + 2 * var(--gut)); marg
 /* Панель с таблицей */
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-l); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); overflow: hidden; }
 
+[hidden] { display: none !important; }
+
 /* Вкладки листов */
 .tabs { display: flex; gap: 6px; padding: 10px 12px 0; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
 .tab { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 11px 16px 13px; background: transparent; border: 0; border-radius: var(--r-m) var(--r-m) 0 0; color: var(--muted); font-weight: 600; font-size: 15px; cursor: pointer; transition: color .2s, background .2s; }
