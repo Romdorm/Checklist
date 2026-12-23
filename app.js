@@ -5,7 +5,7 @@
     data: null,
     sheetId: null,
     query: '',
-    sortCol: null,
+    sortCol: 0,
     sortDir: 'asc'
   };
 
@@ -169,7 +169,7 @@
 
     // Счётчики.
     var total = sheet.rows.length;
-    el.count.textContent = q || state.sortCol !== null
+    el.count.textContent = q || state.sortCol !== 0 || state.sortDir !== 'asc'
       ? 'Показано ' + rows.length + ' из ' + total
       : 'Записей: ' + total;
 
@@ -179,7 +179,7 @@
   function selectSheet(id) {
     var sheet = getSheet(id);
     state.sheetId = sheet.id;
-    state.sortCol = null;
+    state.sortCol = 0;
     state.sortDir = 'asc';
     try { history.replaceState(null, '', '#' + sheet.id); } catch (e) { /* file:// может запрещать */ }
     renderTabs();
@@ -248,7 +248,7 @@
     el.reset.addEventListener('click', function () {
       el.search.value = '';
       state.query = '';
-      state.sortCol = null;
+      state.sortCol = 0;
       state.sortDir = 'asc';
       el.clear.hidden = true;
       renderSortSelect(getSheet(state.sheetId));
