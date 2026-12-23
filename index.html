@@ -50,17 +50,14 @@
           </button>
         </label>
         <div class="toolbar-right">
-          <select id="sort-select" aria-label="Сортировка" hidden></select>
-          <span class="hint">Кликните по заголовку столбца, чтобы отсортировать</span>
+          <label class="sort-label" for="sort-select">Сортировка</label>
+          <select id="sort-select" aria-label="Сортировка"></select>
         </div>
       </div>
 
-      <div class="table-wrap" id="table-wrap">
+      <div class="cards-wrap" id="cards-wrap">
         <div class="loading" id="loading">Загрузка данных…</div>
-        <table id="data-table" hidden>
-          <thead id="thead"></thead>
-          <tbody id="tbody"></tbody>
-        </table>
+        <div class="cards" id="cards" hidden></div>
         <div class="empty" id="empty" hidden>
           <strong>Ничего не найдено</strong>
           <span>Попробуйте изменить запрос или выбрать другой лист.</span>

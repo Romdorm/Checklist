@@ -16,10 +16,7 @@
     search: document.getElementById('search'),
     clear: document.getElementById('clear-search'),
     sortSelect: document.getElementById('sort-select'),
-    table: document.getElementById('data-table'),
-    thead: document.getElementById('thead'),
-    tbody: document.getElementById('tbody'),
-    wrap: document.getElementById('table-wrap'),
+    cards: document.getElementById('cards'),
     loading: document.getElementById('loading'),
     empty: document.getElementById('empty'),
     reset: document.getElementById('reset-filters'),
@@ -63,28 +60,77 @@
     return String(value);
   }
 
-  function cellHtml(sheet, row, col, query) {
-    var raw = formatCell(row[col]);
-    if (sheet.id === 'films' && col === 1) {
-      if (raw === '') return '<span class="dash">—</span>';
-      var n = Number(raw);
-      var cls = Math.round(n);
-      return '<span class="badge rating rating-' + cls + '">' + esc(raw.replace('.', ',')) + '</span>';
-    }
-    if (sheet.id === 'console' && col === 2) {
-      return raw ? '<span class="badge">' + highlight(raw, query) + '</span>' : '<span class="dash">—</span>';
-    }
-    if (col === 1 && (sheet.id === 'pc' || sheet.id === 'console' || sheet.id === 'mobile')) {
-      if (raw === '' || raw === '-') return '<span class="dash">—</span>';
-      return highlight(raw, query);
-    }
-    return raw === '' ? '<span class="dash">—</span>' : highlight(raw, query);
+  // Обложки-заглушки: градиент выбирается по названию, поэтому не меняется.
+  var coverPalettes = [
+    ['#1b5a66', '#0c2433'],
+    ['#2a4d8f', '#111b3a'],
+    ['#5b3d86', '#1d1738'],
+    ['#8a4a2a', '#2b1a16'],
+    ['#1f6b4a', '#0c2820'],
+    ['#7a3155', '#2a1224'],
+    ['#3d5c7a', '#101b29'],
+    ['#6b5a1f', '#262112']
+  ];
+
+  function hashText(value) {
+    var h = 0;
+    for (var i = 0; i < value.length; i++) h = (h * 31 + value.charCodeAt(i)) >>> 0;
+    return h;
   }
 
-  function cellClass(sheet, col) {
-    if (col === 0) return 'col-main';
-    if (col === 1 && sheet.id !== 'books') return sheet.id === 'films' ? 'col-extra col-num' : 'col-difficulty';
-    return 'col-extra';
+  function monogram(title) {
+    var words = String(title).replace(/["'«»„“()\[\]]/g, ' ').split(/\s+/).filter(Boolean);
+    if (!words.length) return '?';
+    var first = words[0];
+    if (first.length <= 3) return first.toUpperCase();
+    var second = words[1] ? words[1].charAt(0) : '';
+    return (first.charAt(0) + second).toUpperCase();
+  }
+
+  function isEmptyCell(value) {
+    return value === '' || value === null || value === undefined || value === '-';
+  }
+
+  function cardChips(sheet, row, query) {
+    var chips = [];
+    if (sheet.id === 'films') {
+      var rating = formatCell(row[1]);
+      if (rating !== '') {
+        var cls = Math.round(Number(rating));
+        chips.push('<span class="chip rating rating-' + cls + '">★ ' + esc(rating.replace('.', ',')) + '</span>');
+      }
+    } else if (sheet.id === 'console') {
+      var consoleName = formatCell(row[2]);
+      if (consoleName) chips.push('<span class="chip">' + highlight(consoleName, query) + '</span>');
+    } else if (sheet.id === 'pc' || sheet.id === 'mobile') {
+      var difficulty = formatCell(row[1]);
+      if (!isEmptyCell(difficulty)) chips.push('<span class="chip">' + highlight(difficulty, query) + '</span>');
+    }
+    return chips.join('');
+  }
+
+  function cardSub(sheet, row, query) {
+    if (sheet.id === 'books') return formatCell(row[1]) ? highlight(row[1], query) : '';
+    if (sheet.id === 'console') {
+      var difficulty = formatCell(row[1]);
+      return isEmptyCell(difficulty) ? '' : highlight(difficulty, query);
+    }
+    return '';
+  }
+
+  function cardHtml(sheet, row, query) {
+    var title = formatCell(row[0]);
+    var p = coverPalettes[hashText(title) % coverPalettes.length];
+    var chips = cardChips(sheet, row, query);
+    var sub = cardSub(sheet, row, query);
+    return '<article class="card">' +
+      '<div class="card-art" style="background:linear-gradient(145deg,' + p[0] + ',' + p[1] + ')">' +
+        '<span class="mono" aria-hidden="true">' + esc(monogram(title)) + '</span>' +
+        (chips ? '<div class="chips">' + chips + '</div>' : '') +
+      '</div>' +
+      '<h2 class="card-title">' + highlight(title, query) + '</h2>' +
+      (sub ? '<p class="card-sub">' + sub + '</p>' : '') +
+    '</article>';
   }
 
   function filteredRows(sheet) {
@@ -126,7 +172,7 @@
   function renderTabs() {
     el.tabs.innerHTML = state.data.sheets.map(function (sheet) {
       var active = sheet.id === state.data.sheets.find(function (s) { return s.id === state.sheetId; }).id;
-      return '<button class="tab" type="button" role="tab" id="tab-' + sheet.id + '" aria-selected="' + active + '" aria-controls="data-table" data-sheet="' + sheet.id + '">' +
+      return '<button class="tab" type="button" role="tab" id="tab-' + sheet.id + '" aria-selected="' + active + '" aria-controls="cards" data-sheet="' + sheet.id + '">' +
         esc(sheet.name) + '<span class="n">' + sheet.rows.length + '</span></button>';
     }).join('');
   }
@@ -141,31 +187,15 @@
     el.sortSelect.value = state.sortCol === null ? '' : state.sortCol + ':' + state.sortDir;
   }
 
-  function renderTable() {
+  function renderCards() {
     var sheet = getSheet(state.sheetId);
     var rows = filteredRows(sheet);
     var q = state.query.trim();
 
-    // Заголовок таблицы.
-    el.thead.innerHTML = '<tr>' + sheet.columns.map(function (name, i) {
-      var sort = state.sortCol === i ? (state.sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
-      var numeric = sheet.id === 'films' && i === 1;
-      return '<th scope="col" aria-sort="' + sort + '" class="' + (numeric ? 'col-num' : '') + '">' +
-        '<button type="button" data-col="' + i + '">' + esc(name) +
-        '<span class="arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span>' +
-        '</button></th>';
-    }).join('') + '</tr>';
+    el.cards.innerHTML = rows.map(function (row) { return cardHtml(sheet, row, q); }).join('');
 
-    // Строки таблицы.
-    el.tbody.innerHTML = rows.map(function (row) {
-      return '<tr>' + sheet.columns.map(function (_, c) {
-        return '<td class="' + cellClass(sheet, c) + '">' + cellHtml(sheet, row, c, q) + '</td>';
-      }).join('') + '</tr>';
-    }).join('');
-
-    el.table.hidden = rows.length === 0;
+    el.cards.hidden = rows.length === 0;
     el.empty.hidden = rows.length !== 0;
-    el.tbody.hidden = rows.length === 0;
 
     // Счётчики.
     var total = sheet.rows.length;
@@ -184,7 +214,7 @@
     try { history.replaceState(null, '', '#' + sheet.id); } catch (e) { /* file:// может запрещать */ }
     renderTabs();
     renderSortSelect(sheet);
-    renderTable();
+    renderCards();
   }
 
   function renderStats() {
@@ -205,20 +235,6 @@
       if (btn) selectSheet(btn.getAttribute('data-sheet'));
     });
 
-    el.thead.addEventListener('click', function (e) {
-      var btn = e.target.closest('button[data-col]');
-      if (!btn) return;
-      var col = Number(btn.getAttribute('data-col'));
-      if (state.sortCol === col) {
-        state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
-      } else {
-        state.sortCol = col;
-        state.sortDir = 'asc';
-      }
-      renderSortSelect(getSheet(state.sheetId));
-      renderTable();
-    });
-
     el.sortSelect.addEventListener('change', function () {
       if (!el.sortSelect.value) {
         state.sortCol = null;
@@ -228,20 +244,20 @@
         state.sortCol = Number(p[0]);
         state.sortDir = p[1] === 'desc' ? 'desc' : 'asc';
       }
-      renderTable();
+      renderCards();
     });
 
     el.search.addEventListener('input', function () {
       state.query = el.search.value;
       el.clear.hidden = state.query === '';
-      renderTable();
+      renderCards();
     });
 
     el.clear.addEventListener('click', function () {
       el.search.value = '';
       state.query = '';
       el.clear.hidden = true;
-      renderTable();
+      renderCards();
       el.search.focus();
     });
 
@@ -252,7 +268,7 @@
       state.sortDir = 'asc';
       el.clear.hidden = true;
       renderSortSelect(getSheet(state.sheetId));
-      renderTable();
+      renderCards();
     });
 
     window.addEventListener('scroll', function () {
