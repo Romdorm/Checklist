@@ -28,6 +28,15 @@
         </svg>
         <span>Моя<b>Коллекция</b></span>
       </a>
+      <div class="top-actions">
+        <button class="btn primary add-btn" id="add-btn" type="button" aria-label="Добавить запись" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Добавить запись</span>
+        </button>
+        <button class="btn ghost icon-btn" id="settings-btn" type="button" aria-label="Настройки" title="Настройки">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -77,6 +86,67 @@
       <span>Данные хранятся в файле data.json.</span>
     </div>
   </footer>
+
+  <dialog class="modal" id="settings-dialog" aria-labelledby="settings-title">
+    <form class="modal-body" id="settings-form" novalidate>
+      <header class="modal-head">
+        <h2 id="settings-title">Настройки</h2>
+        <button class="modal-x" type="button" data-close aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <p class="modal-note">Ключи хранятся только в этом браузере (localStorage) и не записываются в файлы сайта.</p>
+      <label class="field">
+        <span>Kinopoisk Unofficial API key</span>
+        <input id="set-kp" type="password" autocomplete="off" spellcheck="false" placeholder="Ключ для обложек фильмов">
+      </label>
+      <label class="field">
+        <span>RAWG API key</span>
+        <input id="set-rawg" type="password" autocomplete="off" spellcheck="false" placeholder="Ключ для обложек игр">
+      </label>
+      <label class="field">
+        <span>GitHub token</span>
+        <input id="set-gh" type="password" autocomplete="off" spellcheck="false" placeholder="Доступ к репозиторию Romdorm/Checklist">
+      </label>
+      <p class="modal-note" id="owner-status"></p>
+      <p class="form-msg" id="settings-msg" role="status" hidden></p>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="settings-clear">Очистить ключи</button>
+        <button type="submit" class="btn primary" id="settings-save">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="modal" id="add-dialog" aria-labelledby="add-title">
+    <form class="modal-body" id="add-form" novalidate>
+      <header class="modal-head">
+        <h2 id="add-title">Новая запись</h2>
+        <button class="modal-x" type="button" data-close aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <label class="field">
+        <span>Лист</span>
+        <select id="add-sheet"></select>
+      </label>
+      <div class="fields" id="add-fields"></div>
+      <div class="cover-box" id="add-cover-box" hidden>
+        <div class="cover-box-head">
+          <span id="add-cover-label">Обложка</span>
+          <button type="button" class="btn small" id="find-cover">Найти обложку</button>
+        </div>
+        <p class="modal-note" id="add-cover-status"></p>
+        <div class="cover-results" id="cover-results" hidden></div>
+      </div>
+      <p class="form-msg" id="add-msg" role="status" hidden></p>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" data-close>Отмена</button>
+        <button type="submit" class="btn primary" id="add-submit">Добавить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" hidden></div>
 
   <script src="app.js" defer></script>
 </body>

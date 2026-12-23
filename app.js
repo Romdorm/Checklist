@@ -6,7 +6,10 @@
     sheetId: null,
     query: '',
     sortCol: 0,
-    sortDir: 'asc'
+    sortDir: 'asc',
+    owner: false,
+    localCovers: {},
+    addCover: null
   };
 
   var collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
@@ -23,7 +26,30 @@
     count: document.getElementById('count'),
     updated: document.getElementById('updated'),
     stats: document.getElementById('stats'),
-    top: document.getElementById('top')
+    top: document.getElementById('top'),
+    addBtn: document.getElementById('add-btn'),
+    settingsBtn: document.getElementById('settings-btn'),
+    settingsDialog: document.getElementById('settings-dialog'),
+    settingsForm: document.getElementById('settings-form'),
+    settingsClear: document.getElementById('settings-clear'),
+    settingsSave: document.getElementById('settings-save'),
+    settingsMsg: document.getElementById('settings-msg'),
+    ownerStatus: document.getElementById('owner-status'),
+    setKp: document.getElementById('set-kp'),
+    setRawg: document.getElementById('set-rawg'),
+    setGh: document.getElementById('set-gh'),
+    addDialog: document.getElementById('add-dialog'),
+    addForm: document.getElementById('add-form'),
+    addSheet: document.getElementById('add-sheet'),
+    addFields: document.getElementById('add-fields'),
+    addCoverBox: document.getElementById('add-cover-box'),
+    addCoverLabel: document.getElementById('add-cover-label'),
+    addCoverStatus: document.getElementById('add-cover-status'),
+    coverResults: document.getElementById('cover-results'),
+    findCover: document.getElementById('find-cover'),
+    addMsg: document.getElementById('add-msg'),
+    addSubmit: document.getElementById('add-submit'),
+    toast: document.getElementById('toast')
   };
 
   function esc(value) {
@@ -122,8 +148,9 @@
     var title = formatCell(row[0]);
     // Обложка лежит последним элементом строки; если её нет — рисуем заглушку.
     var cover = formatCell(row[sheet.columns.length]);
+    var coverSrc = state.localCovers[cover] || cover;
     var art = cover
-      ? '<img class="cover" src="' + esc(cover) + '" alt="" loading="lazy" decoding="async">'
+      ? '<img class="cover" src="' + esc(coverSrc) + '" alt="" loading="lazy" decoding="async">'
       : (function () {
           var p = coverPalettes[hashText(title) % coverPalettes.length];
           return '<span class="mono" aria-hidden="true">' + esc(monogram(title)) + '</span>';
@@ -239,6 +266,453 @@
     }
   }
 
+  // ---------- Ключи API, доступ владельца и добавление записей ----------
+
+  var STORE = { kp: 'collection.kpKey', rawg: 'collection.rawgKey', gh: 'collection.ghToken' };
+  var REPO = { owner: 'Romdorm', repo: 'Checklist', branch: 'main', ownerLogin: 'romdorm' };
+  var KP_API = 'https://kinopoiskapiunofficial.tech/api';
+  var RAWG_API = 'https://api.rawg.io/api';
+  // Прокси картинок: отдаёт файл с CORS и обходит защиту от горячих ссылок.
+  var IMG_PROXY = 'https://wsrv.nl/?url=';
+
+  function storeGet(key) {
+    try { return localStorage.getItem(key) || ''; } catch (e) { return ''; }
+  }
+
+  function storeSet(key, value) {
+    try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch (e) { /* приватный режим */ }
+  }
+
+  var toastTimer = null;
+  function toast(text) {
+    el.toast.textContent = text;
+    el.toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.toast.hidden = true; }, 5000);
+  }
+
+  function setMsg(node, text) {
+    node.textContent = text || '';
+    node.hidden = !text;
+  }
+
+  function todayIso() {
+    var d = new Date();
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + m + '-' + day;
+  }
+
+  // Транслитерация названия в имя файла обложки.
+  var translit = {
+    'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd', 'е': 'e', 'ё': 'e', 'ж': 'zh', 'з': 'z', 'и': 'i', 'й': 'y',
+    'к': 'k', 'л': 'l', 'м': 'm', 'н': 'n', 'о': 'o', 'п': 'p', 'р': 'r', 'с': 's', 'т': 't', 'у': 'u', 'ф': 'f',
+    'х': 'h', 'ц': 'ts', 'ч': 'ch', 'ш': 'sh', 'щ': 'sch', 'ъ': '', 'ы': 'y', 'ь': '', 'э': 'e', 'ю': 'yu', 'я': 'ya'
+  };
+
+  function slugify(title) {
+    var s = String(title).toLowerCase().split('').map(function (ch) {
+      return translit[ch] !== undefined ? translit[ch] : ch;
+    }).join('');
+    return s.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'cover';
+  }
+
+  // Свободный путь для обложки: не перезаписывает чужие файлы.
+  function coverPathFor(sheetId, title, data) {
+    var used = {};
+    data.sheets.forEach(function (s) {
+      s.rows.forEach(function (r) { if (r[s.columns.length]) used[r[s.columns.length]] = true; });
+    });
+    var base = slugify(title);
+    var name = base;
+    var i = 2;
+    while (used['covers/' + sheetId + '/' + name + '.jpg']) { name = base + '-' + i; i++; }
+    return 'covers/' + sheetId + '/' + name + '.jpg';
+  }
+
+  function utf8ToBase64(text) {
+    var bytes = new TextEncoder().encode(text);
+    var bin = '';
+    for (var i = 0; i < bytes.length; i += 0x8000) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(bin);
+  }
+
+  function blobToBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(String(fr.result).split(',')[1] || ''); };
+      fr.onerror = function () { reject(new Error('Не удалось прочитать изображение')); };
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  // Читабельная запись data.json: каждая строка таблицы на своей строке.
+  function serializeData(d) {
+    function serRow(arr) { return '[' + arr.map(function (v) { return JSON.stringify(v); }).join(', ') + ']'; }
+    var L = [];
+    L.push('{');
+    L.push('  "updated": ' + JSON.stringify(d.updated) + ',');
+    L.push('  "totalRows": ' + d.totalRows + ',');
+    L.push('  "sheets": [');
+    d.sheets.forEach(function (s, si) {
+      L.push('    {');
+      L.push('      "id": ' + JSON.stringify(s.id) + ',');
+      L.push('      "name": ' + JSON.stringify(s.name) + ',');
+      L.push('      "columns": ' + serRow(s.columns) + ',');
+      L.push('      "rows": [');
+      s.rows.forEach(function (r, ri) {
+        L.push('        ' + serRow(r) + (ri < s.rows.length - 1 ? ',' : ''));
+      });
+      L.push('      ]');
+      L.push('    }' + (si < d.sheets.length - 1 ? ',' : ''));
+    });
+    L.push('  ]');
+    L.push('}');
+    return L.join('\n') + '\n';
+  }
+
+  // --- GitHub API ---
+  function ghHeaders() {
+    return {
+      Authorization: 'Bearer ' + storeGet(STORE.gh),
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    };
+  }
+
+  async function ghRequest(url, opts) {
+    opts = opts || {};
+    var headers = ghHeaders();
+    if (opts.body) headers['Content-Type'] = 'application/json';
+    var res = await fetch(url, {
+      method: opts.method || 'GET',
+      headers: headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    });
+    if (!res.ok) {
+      var message = '';
+      try { message = (await res.json()).message || ''; } catch (e) { /* не JSON */ }
+      var err = new Error(message || ('GitHub: HTTP ' + res.status));
+      err.status = res.status;
+      throw err;
+    }
+    return res.status === 204 ? null : res.json();
+  }
+
+  // Владелец — только Romdorm с токеном, у которого есть право записи в репозиторий.
+  async function verifyOwner() {
+    state.owner = false;
+    if (!storeGet(STORE.gh)) return false;
+    try {
+      var user = await ghRequest('https://api.github.com/user');
+      if (String(user.login || '').toLowerCase() !== REPO.ownerLogin) return false;
+      var repo = await ghRequest('https://api.github.com/repos/' + REPO.owner + '/' + REPO.repo);
+      state.owner = !!(repo.permissions && repo.permissions.push);
+    } catch (e) {
+      state.owner = false;
+    }
+    return state.owner;
+  }
+
+  function updateOwnerUi() {
+    el.addBtn.hidden = !state.owner;
+  }
+
+  function updateOwnerStatus() {
+    if (!storeGet(STORE.gh)) {
+      el.ownerStatus.textContent = 'Доступ владельца: не настроен (нужен GitHub token).';
+    } else {
+      el.ownerStatus.textContent = state.owner ? 'Доступ владельца: подтверждён.' : 'Доступ владельца: не подтверждён.';
+    }
+  }
+
+  function ghContentsUrl(path) {
+    return 'https://api.github.com/repos/' + REPO.owner + '/' + REPO.repo + '/contents/' + path;
+  }
+
+  async function putCoverFile(path, base64, message) {
+    var url = ghContentsUrl(path);
+    var body = { message: message, content: base64, branch: REPO.branch };
+    var existing = await fetch(url + '?ref=' + encodeURIComponent(REPO.branch), { headers: ghHeaders() });
+    if (existing.ok) { body.sha = (await existing.json()).sha; }
+    else if (existing.status !== 404) throw new Error('GitHub: HTTP ' + existing.status);
+    await ghRequest(url, { method: 'PUT', body: body });
+  }
+
+  async function commitDataJson(data, message) {
+    var url = ghContentsUrl('data.json');
+    var res = await fetch(url + '?ref=' + encodeURIComponent(REPO.branch), { headers: ghHeaders() });
+    if (!res.ok) throw new Error('GitHub: HTTP ' + res.status);
+    var info = await res.json();
+    await ghRequest(url, {
+      method: 'PUT',
+      body: { message: message, content: utf8ToBase64(serializeData(data)), sha: info.sha, branch: REPO.branch }
+    });
+  }
+
+  // --- Обложки для новых записей ---
+  function coverSource(sheet) {
+    if (sheet.id === 'films') return 'kp';
+    if (sheet.id === 'pc' || sheet.id === 'console' || sheet.id === 'mobile') return 'rawg';
+    return '';
+  }
+
+  function proxied(url, width) {
+    return IMG_PROXY + encodeURIComponent(url) + '&w=' + width + '&output=jpg';
+  }
+
+  function rawgResize(url) {
+    var prefix = 'https://media.rawg.io/media/';
+    if (url.indexOf(prefix) === 0) return 'https://media.rawg.io/media/resize/640/-/' + url.slice(prefix.length);
+    return url;
+  }
+
+  async function searchCandidates(sheet, title) {
+    var src = coverSource(sheet);
+    if (src === 'kp') {
+      var kpKey = storeGet(STORE.kp);
+      if (!kpKey) throw new Error('Укажите ключ Kinopoisk API в настройках.');
+      var res = await fetch(KP_API + '/v2.1/films/search-by-keyword?keyword=' + encodeURIComponent(title) + '&page=1', {
+        headers: { 'X-API-KEY': kpKey, accept: 'application/json' }
+      });
+      if (res.status === 401) throw new Error('Ключ Kinopoisk API не подошёл.');
+      if (res.status === 429) throw new Error('Лимит запросов Kinopoisk API. Попробуйте позже.');
+      if (!res.ok) throw new Error('Kinopoisk API: HTTP ' + res.status);
+      var j = await res.json();
+      return (j.films || []).filter(function (f) { return f.posterUrlPreview || f.posterUrl; }).slice(0, 8).map(function (f) {
+        var raw = f.posterUrlPreview || f.posterUrl;
+        var sub = [f.year || '', f.type === 'TV_SERIES' ? 'сериал' : f.type === 'TV_SHOW' ? 'шоу' : ''].filter(Boolean).join(' · ');
+        return { title: f.nameRu || f.nameEn || '—', sub: sub, img: proxied(raw, 220), full: proxied(raw, 640) };
+      });
+    }
+    if (src === 'rawg') {
+      var rawgKey = storeGet(STORE.rawg);
+      if (!rawgKey) throw new Error('Укажите ключ RAWG API в настройках.');
+      var res2 = await fetch(RAWG_API + '/games?key=' + encodeURIComponent(rawgKey) + '&search=' + encodeURIComponent(title) + '&page_size=8');
+      if (res2.status === 401 || res2.status === 403) throw new Error('Ключ RAWG API не подошёл.');
+      if (!res2.ok) throw new Error('RAWG API: HTTP ' + res2.status);
+      var j2 = await res2.json();
+      return (j2.results || []).filter(function (g) { return g.background_image; }).map(function (g) {
+        return {
+          title: g.name,
+          sub: g.released ? String(g.released).slice(0, 4) : '',
+          img: g.background_image,
+          full: rawgResize(g.background_image)
+        };
+      });
+    }
+    return [];
+  }
+
+  async function fetchImageBase64(url) {
+    var res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return blobToBase64(await res.blob());
+  }
+
+  async function downloadCover(candidate) {
+    try {
+      return await fetchImageBase64(candidate.full);
+    } catch (e) {
+      return fetchImageBase64(proxied(candidate.full, 640));
+    }
+  }
+
+  function resetCoverPick() {
+    state.addCover = null;
+    el.coverResults.hidden = true;
+    el.coverResults.innerHTML = '';
+    el.coverResults._list = null;
+    el.addCoverStatus.textContent = '';
+  }
+
+  function fieldDefs(sheet) {
+    return sheet.columns.map(function (name, i) {
+      var type = 'text';
+      var placeholder = '';
+      if (i === 0) placeholder = 'Название';
+      else if (sheet.id === 'films' && name === 'Оценка') { placeholder = 'Например, 8 или 8,5'; }
+      else if (name === 'Автор') placeholder = 'Автор книги';
+      else if (name === 'Консоль') placeholder = 'Например, PlayStation 5';
+      else placeholder = 'Например, Normal';
+      return { name: name, type: type, placeholder: placeholder };
+    });
+  }
+
+  function renderAddFields() {
+    var sheet = getSheet(el.addSheet.value);
+    el.addFields.innerHTML = fieldDefs(sheet).map(function (f, i) {
+      var extra = (sheet.id === 'films' && i === 1) ? ' inputmode="decimal"' : '';
+      return '<label class="field"><span>' + esc(f.name) + '</span><input id="add-f' + i + '" data-col="' + i + '" type="' + f.type + '" placeholder="' + esc(f.placeholder) + '"' + extra + ' autocomplete="off"></label>';
+    }).join('');
+    var src = coverSource(sheet);
+    el.addCoverBox.hidden = !src;
+    el.addCoverLabel.textContent = src === 'kp' ? 'Обложка (Kinopoisk)' : 'Обложка (RAWG)';
+    resetCoverPick();
+  }
+
+  async function onFindCover() {
+    var sheet = getSheet(el.addSheet.value);
+    var titleInput = el.addFields.querySelector('[data-col="0"]');
+    var title = titleInput ? titleInput.value.trim() : '';
+    if (!title) { setMsg(el.addCoverStatus, 'Сначала введите название.'); if (titleInput) titleInput.focus(); return; }
+    el.findCover.disabled = true;
+    el.addCoverStatus.textContent = 'Ищем обложку…';
+    el.coverResults.hidden = true;
+    el.coverResults.innerHTML = '';
+    state.addCover = null;
+    try {
+      var list = await searchCandidates(sheet, title);
+      if (!list.length) { el.addCoverStatus.textContent = 'Ничего не найдено. Запись можно добавить без обложки.'; return; }
+      el.addCoverStatus.textContent = 'Выберите обложку:';
+      el.coverResults.innerHTML = list.map(function (c, i) {
+        return '<button type="button" class="cover-opt' + (i === 0 ? ' selected' : '') + '" data-i="' + i + '" title="' + esc(c.title) + '">' +
+          '<img src="' + esc(c.img) + '" alt="" loading="lazy">' +
+          '<span class="cover-opt-t">' + esc(c.title) + '</span>' +
+          '<span class="cover-opt-s">' + esc(c.sub || '') + '</span></button>';
+      }).join('');
+      el.coverResults.hidden = false;
+      el.coverResults._list = list;
+      state.addCover = list[0];
+    } catch (err) {
+      el.addCoverStatus.textContent = err.message || 'Не удалось найти обложку.';
+    } finally {
+      el.findCover.disabled = false;
+    }
+  }
+
+  function openAdd() {
+    if (!state.owner || !state.data) return;
+    el.addSheet.innerHTML = state.data.sheets.map(function (s) {
+      return '<option value="' + s.id + '">' + esc(s.name) + '</option>';
+    }).join('');
+    el.addSheet.value = state.sheetId;
+    setMsg(el.addMsg, '');
+    renderAddFields();
+    el.addDialog.showModal();
+    var first = el.addFields.querySelector('input');
+    if (first) first.focus();
+  }
+
+  async function submitAdd(e) {
+    e.preventDefault();
+    if (!state.owner) return;
+    setMsg(el.addMsg, '');
+    var sheet = getSheet(el.addSheet.value);
+    var inputs = el.addFields.querySelectorAll('input[data-col]');
+    var values = [];
+    for (var i = 0; i < inputs.length; i++) values[i] = inputs[i].value.trim();
+    if (!values[0]) { setMsg(el.addMsg, 'Введите название.'); inputs[0].focus(); return; }
+    var dup = sheet.rows.some(function (r) { return String(r[0]).trim().toLowerCase() === values[0].toLowerCase(); });
+    if (dup) { setMsg(el.addMsg, 'Запись с таким названием уже есть на листе «' + sheet.name + '».'); return; }
+    var row = sheet.columns.map(function (_, c) { return values[c] == null ? '' : values[c]; });
+    if (sheet.id === 'films' && row[1] !== '') {
+      var num = Number(String(row[1]).replace(',', '.'));
+      if (!isFinite(num) || num < 1 || num > 10) { setMsg(el.addMsg, 'Оценка должна быть числом от 1 до 10.'); return; }
+      row[1] = Math.round(num * 10) / 10;
+    }
+
+    el.addSubmit.disabled = true;
+    el.addSubmit.textContent = 'Сохранение…';
+    try {
+      var newData = JSON.parse(JSON.stringify(state.data));
+      var ns = newData.sheets.find(function (s) { return s.id === sheet.id; });
+      var coverRel = '';
+      var coverB64 = '';
+      var coverNote = '';
+      if (state.addCover) {
+        try {
+          coverB64 = await downloadCover(state.addCover);
+          coverRel = coverPathFor(sheet.id, row[0], newData);
+          await putCoverFile(coverRel, coverB64, 'Обложка: ' + row[0]);
+          row[sheet.columns.length] = coverRel;
+        } catch (err) {
+          coverRel = '';
+          coverB64 = '';
+          coverNote = ' Обложку загрузить не удалось: ' + (err.message || 'ошибка') + '.';
+        }
+      }
+      ns.rows.push(row);
+      newData.totalRows = newData.sheets.reduce(function (a, s) { return a + s.rows.length; }, 0);
+      newData.updated = todayIso();
+      await commitDataJson(newData, 'Добавлена запись: ' + row[0] + ' (' + sheet.name + ')');
+
+      state.data = newData;
+      if (coverB64 && coverRel) state.localCovers[coverRel] = 'data:image/jpeg;base64,' + coverB64;
+      renderStats();
+      selectSheet(sheet.id);
+      el.addDialog.close();
+      toast('Запись добавлена.' + coverNote + ' Сайт обновится в течение 1–2 минут.');
+    } catch (err) {
+      var msg = err && err.status === 409
+        ? 'Файл data.json только что изменился. Обновите страницу и повторите.'
+        : ((err && err.message) || 'Не удалось сохранить запись.');
+      setMsg(el.addMsg, msg);
+    } finally {
+      el.addSubmit.disabled = false;
+      el.addSubmit.textContent = 'Добавить';
+    }
+  }
+
+  function openSettings() {
+    el.setKp.value = storeGet(STORE.kp);
+    el.setRawg.value = storeGet(STORE.rawg);
+    el.setGh.value = storeGet(STORE.gh);
+    setMsg(el.settingsMsg, '');
+    updateOwnerStatus();
+    el.settingsDialog.showModal();
+  }
+
+  async function saveSettings(e) {
+    e.preventDefault();
+    storeSet(STORE.kp, el.setKp.value.trim());
+    storeSet(STORE.rawg, el.setRawg.value.trim());
+    storeSet(STORE.gh, el.setGh.value.trim());
+    setMsg(el.settingsMsg, '');
+    if (storeGet(STORE.gh)) {
+      el.settingsSave.disabled = true;
+      el.settingsSave.textContent = 'Проверка…';
+      await verifyOwner();
+      el.settingsSave.disabled = false;
+      el.settingsSave.textContent = 'Сохранить';
+    } else {
+      state.owner = false;
+    }
+    updateOwnerUi();
+    updateOwnerStatus();
+    if (storeGet(STORE.gh) && !state.owner) {
+      setMsg(el.settingsMsg, 'Токен не подошёл: нужен доступ на запись к репозиторию Romdorm/Checklist.');
+      return;
+    }
+    el.settingsDialog.close();
+    toast(storeGet(STORE.gh) ? 'Ключи сохранены. Доступ владельца подтверждён.' : 'Ключи сохранены.');
+  }
+
+  function clearSettings() {
+    storeSet(STORE.kp, '');
+    storeSet(STORE.rawg, '');
+    storeSet(STORE.gh, '');
+    el.setKp.value = '';
+    el.setRawg.value = '';
+    el.setGh.value = '';
+    state.owner = false;
+    updateOwnerUi();
+    updateOwnerStatus();
+    setMsg(el.settingsMsg, '');
+    toast('Ключи удалены из браузера.');
+  }
+
+  function bindDialogClose(dialog) {
+    dialog.addEventListener('click', function (e) {
+      var closer = e.target.closest('[data-close]');
+      if (closer) { dialog.close(); return; }
+      // Клик по подложке закрывает окно.
+      if (e.target === dialog) dialog.close();
+    });
+  }
+
   function bindEvents() {
     el.tabs.addEventListener('click', function (e) {
       var btn = e.target.closest('.tab');
@@ -289,6 +763,26 @@
       var id = location.hash.replace('#', '');
       if (state.data && id !== state.sheetId && getSheet(id).id === id) selectSheet(id);
     });
+
+    el.addBtn.addEventListener('click', openAdd);
+    el.settingsBtn.addEventListener('click', openSettings);
+    bindDialogClose(el.settingsDialog);
+    bindDialogClose(el.addDialog);
+    el.settingsForm.addEventListener('submit', saveSettings);
+    el.settingsClear.addEventListener('click', clearSettings);
+    el.addSheet.addEventListener('change', renderAddFields);
+    el.findCover.addEventListener('click', onFindCover);
+    el.addForm.addEventListener('submit', submitAdd);
+    el.coverResults.addEventListener('click', function (e) {
+      var btn = e.target.closest('.cover-opt');
+      if (!btn || !el.coverResults._list) return;
+      var list = el.coverResults._list;
+      var idx = Number(btn.getAttribute('data-i'));
+      var prev = el.coverResults.querySelector('.cover-opt.selected');
+      if (prev) prev.classList.remove('selected');
+      btn.classList.add('selected');
+      state.addCover = list[idx] || null;
+    });
   }
 
   function init() {
@@ -307,6 +801,10 @@
         renderStats();
         el.loading.hidden = true;
         selectSheet(initial);
+        // Тихий вход владельца, если токен уже сохранён в браузере.
+        if (storeGet(STORE.gh)) {
+          verifyOwner().then(function () { updateOwnerUi(); updateOwnerStatus(); });
+        }
       })
       .catch(function (err) {
         el.loading.textContent = 'Не удалось загрузить data.json: ' + err.message;
