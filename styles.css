@@ -48,13 +48,6 @@ button, input, select { font: inherit; color: inherit; }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--frost); font: 700 19px/1 Archivo, Figtree, sans-serif; letter-spacing: -.3px; }
 .brand b { font-weight: 800; color: var(--cyan); }
 .brand-mark { width: 36px; height: 36px; display: block; }
-.main-nav { display: flex; gap: 4px; margin-left: 4px; }
-.main-nav a { padding: 8px 14px; border-radius: var(--r-m); color: var(--muted); font-weight: 500; font-size: 15px; }
-.main-nav a:hover { color: var(--frost); background: var(--glass); }
-.main-nav a[aria-current] { color: var(--frost); background: rgba(var(--fg-rgb), .08); }
-.top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
-.src-link { padding: 9px 14px; border-radius: var(--r-m); border: 1px solid var(--line-2); color: var(--muted); font-size: 14px; font-weight: 500; transition: border-color .2s, color .2s; }
-.src-link:hover { color: var(--frost); border-color: rgba(var(--fg-rgb), .32); }
 
 /* Основной блок */
 main { flex: 1; width: 100%; max-width: calc(var(--wrap) + 2 * var(--gut)); margin: 0 auto; padding: 28px var(--gut) 48px; }
@@ -138,7 +131,6 @@ mark { background: rgba(52, 242, 232, .28); color: inherit; border-radius: 3px; 
 
 /* Телефоны */
 @media (max-width: 760px) {
-  .main-nav, .src-link { display: none; }
   .panel { border-radius: 12px; }
   .tabs { flex-wrap: nowrap; overflow-x: auto; padding: 8px 8px 0; scrollbar-width: none; }
   .tabs::-webkit-scrollbar { display: none; }
