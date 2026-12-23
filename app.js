@@ -26,8 +26,7 @@
     count: document.getElementById('count'),
     updated: document.getElementById('updated'),
     stats: document.getElementById('stats'),
-    top: document.getElementById('top'),
-    source: document.getElementById('source-link')
+    top: document.getElementById('top')
   };
 
   function esc(value) {
@@ -277,7 +276,6 @@
         if (!data || !Array.isArray(data.sheets) || !data.sheets.length) throw new Error('Пустой файл data.json');
         state.data = data;
         state.totalRows = data.totalRows || data.sheets.reduce(function (a, s) { return a + s.rows.length; }, 0);
-        if (data.source) el.source.href = data.source;
         var fromHash = location.hash.replace('#', '');
         var initial = data.sheets.some(function (s) { return s.id === fromHash; }) ? fromHash : data.sheets[0].id;
         renderStats();
