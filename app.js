@@ -120,12 +120,20 @@
 
   function cardHtml(sheet, row, query) {
     var title = formatCell(row[0]);
-    var p = coverPalettes[hashText(title) % coverPalettes.length];
+    // Обложка лежит последним элементом строки; если её нет — рисуем заглушку.
+    var cover = formatCell(row[sheet.columns.length]);
+    var art = cover
+      ? '<img class="cover" src="' + esc(cover) + '" alt="" loading="lazy" decoding="async">'
+      : (function () {
+          var p = coverPalettes[hashText(title) % coverPalettes.length];
+          return '<span class="mono" aria-hidden="true">' + esc(monogram(title)) + '</span>';
+        })();
+    var artStyle = cover ? '' : ' style="background:linear-gradient(145deg,' + coverPalettes[hashText(title) % coverPalettes.length].join(',') + ')"';
     var chips = cardChips(sheet, row, query);
     var sub = cardSub(sheet, row, query);
     return '<article class="card">' +
-      '<div class="card-art" style="background:linear-gradient(145deg,' + p[0] + ',' + p[1] + ')">' +
-        '<span class="mono" aria-hidden="true">' + esc(monogram(title)) + '</span>' +
+      '<div class="card-art"' + artStyle + '>' +
+        art +
         (chips ? '<div class="chips">' + chips + '</div>' : '') +
       '</div>' +
       '<h2 class="card-title">' + highlight(title, query) + '</h2>' +
@@ -137,10 +145,12 @@
     var rows = sheet.rows;
     var q = state.query.trim().toLowerCase();
     if (q) {
+      var cols = sheet.columns.length;
       rows = rows.filter(function (row) {
-        return row.some(function (cell) {
-          return String(cell).toLowerCase().indexOf(q) !== -1;
-        });
+        for (var c = 0; c < cols; c++) {
+          if (String(row[c]).toLowerCase().indexOf(q) !== -1) return true;
+        }
+        return false;
       });
     }
     if (state.sortCol !== null) {
