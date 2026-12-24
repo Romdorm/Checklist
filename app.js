@@ -1468,7 +1468,7 @@
     function positionGameAlien() {
     var alien = el.playBtn;
     var wrap = el.cardsWrap;
-    var target = el.tableWrap.hidden ? el.cards : el.tableWrap;
+    var target = document.querySelector('.hero');
     if (!alien || !wrap || !target) return;
 
     var wrapRect = wrap.getBoundingClientRect();
@@ -1477,49 +1477,16 @@
       alien.style.display = 'none';
       return;
     }
-    var gap = 12;
-
-    // Свободное место слева и справа от контента до краёв окна.
-    var marginL = targetRect.left;
-    var marginR = window.innerWidth - targetRect.right;
-
-    // Выбираем сторону, где помещается пришелец; если места нет ни с одной — прячем.
-    var scale = 4;
-    var side = null;
-    if (marginL >= 16 * scale + gap) side = 'left';
-    else if (marginR >= 16 * scale + gap) side = 'right';
-    else if (marginL >= 16 * 2 + gap) { side = 'left'; scale = 2; }
-    else if (marginR >= 16 * 2 + gap) { side = 'right'; scale = 2; }
-    else if (marginL >= 16 * 1 + gap) { side = 'left'; scale = 1; }
-    else if (marginR >= 16 * 1 + gap) { side = 'right'; scale = 1; }
-
-    if (!side) {
-      alien.style.display = 'none';
-      return;
-    }
     alien.style.display = '';
 
-    var aw = 16 * scale;
-    var ah = 8 * scale;
+    var aw = 64;
+    var ah = 32;
     alien.style.width = aw + 'px';
     alien.style.height = ah + 'px';
 
-    // Координаты внутри .cards-wrap (у него position: relative).
-    var tableLeftRel = targetRect.left - wrapRect.left;
-    var tableRightRel = targetRect.right - wrapRect.left;
-
-    var x = side === 'left'
-      ? tableLeftRel - aw - gap
-      : tableRightRel + gap;
-
-    // Не вылезаем за пределы окна.
-    var minX = -wrapRect.left + 4;
-    var maxX = window.innerWidth - wrapRect.left - aw - 4;
-    if (x < minX) x = minX;
-    if (x > maxX) x = maxX;
-
-    // Вертикально — в пределах высоты контента.
+    var maxX = Math.max(0, targetRect.width - aw);
     var maxY = Math.max(0, targetRect.height - ah);
+    var x = targetRect.left - wrapRect.left + Math.floor(Math.random() * (maxX + 1));
     var y = targetRect.top - wrapRect.top + Math.floor(Math.random() * (maxY + 1));
 
     alien.style.left = Math.round(x) + 'px';
