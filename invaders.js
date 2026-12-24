@@ -353,8 +353,16 @@
         if (gy < 0 || gy >= sh.grid.length) return;
         if (gx < 0 || gx >= sh.grid[0].length) return;
         if (sh.grid[gy][gx]) {
-          sh.grid[gy][gx] = false;
-          // also destroy neighbors slightly
+          // erode a small crater like original
+          for (var dy = -1; dy <= 1; dy++) {
+            for (var dx = -1; dx <= 1; dx++) {
+              var nx = gx + dx;
+              var ny = gy + dy;
+              if (ny >= 0 && ny < sh.grid.length && nx >= 0 && nx < sh.grid[0].length) {
+                sh.grid[ny][nx] = false;
+              }
+            }
+          }
           bullet.dead = true;
           bullet.y = H + 10;
         }
