@@ -53,10 +53,7 @@ button, input, select { font: inherit; color: inherit; }
 main { flex: 1; width: 100%; max-width: calc(var(--wrap) + 2 * var(--gut)); margin: 0 auto; padding: 28px var(--gut) 48px; }
 .hero { padding: 22px 0 26px; }
 .hero h1 { margin: 0 0 10px; font: 800 clamp(30px, 4.2vw, 52px)/1.08 Archivo, Figtree, sans-serif; letter-spacing: -1.2px; }
-.hero-sub { margin: 0 0 18px; color: var(--muted); font-size: 17px; max-width: 640px; }
-.stats { display: flex; flex-wrap: wrap; gap: 10px; }
-.stat { display: inline-flex; align-items: baseline; gap: 8px; padding: 8px 14px; border-radius: var(--r-m); background: var(--glass); border: 1px solid var(--line); font-size: 14px; color: var(--muted); }
-.stat b { color: var(--frost); font-size: 16px; font-weight: 700; }
+.hero-sub { margin: 0; color: var(--muted); font-size: 17px; max-width: 640px; }
 
 /* Панель с таблицей */
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-l); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); overflow: hidden; }
@@ -184,9 +181,33 @@ mark { background: rgba(52, 242, 232, .28); color: inherit; border-radius: 3px; 
 .form-msg { margin: 0; padding: 10px 12px; border-radius: var(--r-m); background: rgba(255, 99, 99, .14); color: #ffb3b3; font-size: 13px; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; max-width: min(560px, calc(100vw - 32px)); padding: 12px 18px; border-radius: var(--r-m); border: 1px solid rgba(52, 242, 232, .35); background: rgba(10, 20, 32, .94); color: var(--frost); font-size: 14px; box-shadow: 0 18px 50px rgba(0, 0, 0, .5); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 
+/* Переключатель вида: карточки / таблица */
+.view-toggle { display: inline-flex; padding: 3px; border: 1px solid var(--line-2); border-radius: var(--r-m); background: rgba(8, 13, 22, .7); }
+.view-btn { padding: 8px 13px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 600; line-height: 1; cursor: pointer; transition: color .2s, background .2s; white-space: nowrap; }
+.view-btn:hover { color: var(--frost); }
+.view-btn[aria-selected="true"] { background: rgba(52, 242, 232, .16); color: var(--cyan); }
+
+/* Таблица всех записей */
+.table-wrap { overflow-x: auto; border-top: 1px solid var(--line); }
+.data-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.data-table thead th { position: sticky; top: 0; z-index: 1; padding: 12px 14px; background: #0f1829; color: var(--muted); font-size: 12px; font-weight: 600; text-align: left; text-transform: uppercase; letter-spacing: .5px; white-space: nowrap; border-bottom: 1px solid var(--line-2); }
+.data-table td, .data-table tbody th { padding: 9px 14px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--line); color: var(--frost); }
+.data-table tbody tr:last-child td, .data-table tbody tr:last-child th { border-bottom: 0; }
+.data-table tbody tr:hover td, .data-table tbody tr:hover th { background: rgba(var(--fg-rgb), .04); }
+.data-table .t-title { font-weight: 600; min-width: 180px; }
+.data-table .t-cover { width: 62px; padding-right: 4px; }
+.t-art { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 9px; border: 1px solid var(--line); background: linear-gradient(145deg, #1b3a50, #0c1a2a); overflow: hidden; }
+.t-art img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.t-art .mono { font: 700 15px/1 Archivo, Figtree, sans-serif; color: rgba(255, 255, 255, .8); }
+
 @media (max-width: 760px) {
   .top-in { gap: 12px; }
   .add-btn { padding: 10px; }
   .add-btn span { display: none; }
   .modal-body { padding: 16px 16px 18px; }
+  .toolbar-right { flex-wrap: wrap; gap: 8px; }
+  .view-toggle { flex: 1 1 100%; }
+  .view-btn { flex: 1; padding: 10px 12px; }
+  .data-table td, .data-table tbody th, .data-table thead th { padding: 8px 10px; }
+  .data-table .t-title { min-width: 130px; }
 }

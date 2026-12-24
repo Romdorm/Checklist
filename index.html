@@ -44,7 +44,6 @@
     <section class="hero">
       <h1>Все записи в одном месте</h1>
       <p class="hero-sub">Игры, фильмы и книги. Выберите лист, найдите нужное и отсортируйте таблицу.</p>
-      <div class="stats" id="stats" aria-live="polite"></div>
     </section>
 
     <section class="panel">
@@ -59,6 +58,10 @@
           </button>
         </label>
         <div class="toolbar-right">
+          <div class="view-toggle" role="tablist" aria-label="Вид">
+            <button class="view-btn" type="button" role="tab" data-view="cards" aria-selected="true" title="Карточки">Карточки</button>
+            <button class="view-btn" type="button" role="tab" data-view="table" aria-selected="false" title="Таблица">Таблица</button>
+          </div>
           <label class="sort-label" for="sort-select">Сортировка</label>
           <select id="sort-select" aria-label="Сортировка"></select>
         </div>
@@ -67,6 +70,9 @@
       <div class="cards-wrap" id="cards-wrap">
         <div class="loading" id="loading">Загрузка данных…</div>
         <div class="cards" id="cards" hidden></div>
+        <div class="table-wrap" id="table-wrap" hidden>
+          <table class="data-table" id="data-table"></table>
+        </div>
         <div class="empty" id="empty" hidden>
           <strong>Ничего не найдено</strong>
           <span>Попробуйте изменить запрос или выбрать другой лист.</span>

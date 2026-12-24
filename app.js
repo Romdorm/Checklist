@@ -5,6 +5,7 @@
     data: null,
     sheetId: null,
     query: '',
+    view: 'cards',
     sortCol: 0,
     sortDir: 'asc',
     owner: false,
@@ -25,7 +26,9 @@
     reset: document.getElementById('reset-filters'),
     count: document.getElementById('count'),
     updated: document.getElementById('updated'),
-    stats: document.getElementById('stats'),
+    viewBtns: Array.prototype.slice.call(document.querySelectorAll('.view-btn')),
+    tableWrap: document.getElementById('table-wrap'),
+    dataTable: document.getElementById('data-table'),
     top: document.getElementById('top'),
     addBtn: document.getElementById('add-btn'),
     settingsBtn: document.getElementById('settings-btn'),
@@ -224,15 +227,53 @@
     el.sortSelect.value = state.sortCol === null ? '' : state.sortCol + ':' + state.sortDir;
   }
 
-  function renderCards() {
+  function tableCellHtml(sheet, row, col, query) {
+    var value = formatCell(row[col]);
+    if (col === 0) return '<th class="t-title" scope="row">' + highlight(value, query) + '</th>';
+    if (sheet.id === 'films' && col === 1 && value !== '') {
+      return '<td><span class="chip rating rating-' + Math.round(Number(value)) + '">★ ' + esc(value.replace('.', ',')) + '</span></td>';
+    }
+    return '<td>' + highlight(value, query) + '</td>';
+  }
+
+  function tableHtml(sheet, rows, query) {
+    var coverIdx = sheet.columns.length;
+    var head = '<tr><th class="t-cover" scope="col"></th>' +
+      sheet.columns.map(function (name) { return '<th scope="col">' + esc(name) + '</th>'; }).join('') + '</tr>';
+    var body = rows.map(function (row) {
+      var title = formatCell(row[0]);
+      var cover = formatCell(row[coverIdx]);
+      var coverSrc = state.localCovers[cover] || cover;
+      var pic = cover
+        ? '<img src="' + esc(coverSrc) + '" alt="" loading="lazy" decoding="async">'
+        : '<span class="mono" aria-hidden="true">' + esc(monogram(title)) + '</span>';
+      return '<tr>' +
+        '<td class="t-cover"><div class="t-art">' + pic + '</div></td>' +
+        sheet.columns.map(function (_, c) { return tableCellHtml(sheet, row, c, query); }).join('') +
+      '</tr>';
+    }).join('');
+    return '<thead>' + head + '</thead><tbody>' + body + '</tbody>';
+  }
+
+  function renderView() {
     var sheet = getSheet(state.sheetId);
     var rows = filteredRows(sheet);
     var q = state.query.trim();
+    var isTable = state.view === 'table';
 
-    el.cards.innerHTML = rows.map(function (row) { return cardHtml(sheet, row, q); }).join('');
+    if (isTable) {
+      el.dataTable.innerHTML = tableHtml(sheet, rows, q);
+    } else {
+      el.cards.innerHTML = rows.map(function (row) { return cardHtml(sheet, row, q); }).join('');
+    }
 
-    el.cards.hidden = rows.length === 0;
+    el.cards.hidden = isTable || rows.length === 0;
+    el.tableWrap.hidden = !isTable || rows.length === 0;
     el.empty.hidden = rows.length !== 0;
+
+    el.viewBtns.forEach(function (btn) {
+      btn.setAttribute('aria-selected', btn.getAttribute('data-view') === state.view ? 'true' : 'false');
+    });
 
     // Счётчики.
     var total = sheet.rows.length;
@@ -251,15 +292,10 @@
     try { history.replaceState(null, '', '#' + sheet.id); } catch (e) { /* file:// может запрещать */ }
     renderTabs();
     renderSortSelect(sheet);
-    renderCards();
+    renderView();
   }
 
-  function renderStats() {
-    var parts = state.data.sheets.map(function (sheet) {
-      return '<span class="stat"><b>' + sheet.rows.length + '</b>' + esc(sheet.name) + '</span>';
-    });
-    parts.unshift('<span class="stat"><b>' + state.data.totalRows + '</b>всего записей</span>');
-    el.stats.innerHTML = parts.join('');
+  function renderUpdated() {
     if (state.data.updated) {
       var d = new Date(state.data.updated + 'T00:00:00');
       el.updated.textContent = 'Данные от ' + d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -641,7 +677,7 @@
 
       state.data = newData;
       if (coverB64 && coverRel) state.localCovers[coverRel] = 'data:image/jpeg;base64,' + coverB64;
-      renderStats();
+      renderUpdated();
       selectSheet(sheet.id);
       el.addDialog.close();
       toast('Запись добавлена.' + coverNote + ' Сайт обновится в течение 1–2 минут.');
@@ -728,20 +764,29 @@
         state.sortCol = Number(p[0]);
         state.sortDir = p[1] === 'desc' ? 'desc' : 'asc';
       }
-      renderCards();
+      renderView();
+    });
+
+    el.viewBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var view = btn.getAttribute('data-view') === 'table' ? 'table' : 'cards';
+        if (state.view === view) return;
+        state.view = view;
+        renderView();
+      });
     });
 
     el.search.addEventListener('input', function () {
       state.query = el.search.value;
       el.clear.hidden = state.query === '';
-      renderCards();
+      renderView();
     });
 
     el.clear.addEventListener('click', function () {
       el.search.value = '';
       state.query = '';
       el.clear.hidden = true;
-      renderCards();
+      renderView();
       el.search.focus();
     });
 
@@ -752,7 +797,7 @@
       state.sortDir = 'asc';
       el.clear.hidden = true;
       renderSortSelect(getSheet(state.sheetId));
-      renderCards();
+      renderView();
     });
 
     window.addEventListener('scroll', function () {
@@ -798,7 +843,7 @@
         state.totalRows = data.totalRows || data.sheets.reduce(function (a, s) { return a + s.rows.length; }, 0);
         var fromHash = location.hash.replace('#', '');
         var initial = data.sheets.some(function (s) { return s.id === fromHash; }) ? fromHash : data.sheets[0].id;
-        renderStats();
+        renderUpdated();
         el.loading.hidden = true;
         selectSheet(initial);
         // Тихий вход владельца, если токен уже сохранён в браузере.
