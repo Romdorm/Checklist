@@ -108,7 +108,7 @@
   }
 
   function isNumericColumn(sheet, col) {
-    return sheet.id === 'films' && col === 1;
+    return (sheet.id === 'films' || sheet.id === 'anime') && col === 1;
   }
 
   function formatCell(value) {
@@ -149,7 +149,7 @@
 
   function cardChips(sheet, row, query) {
     var chips = [];
-    if (sheet.id === 'films') {
+    if (sheet.id === 'films' || sheet.id === 'anime') {
       var rating = formatCell(row[1]);
       if (rating !== '') {
         var cls = Math.round(Number(rating));
@@ -167,6 +167,7 @@
 
   function cardSub(sheet, row, query) {
     if (sheet.id === 'books') return formatCell(row[1]) ? highlight(row[1], query) : '';
+    if (sheet.id === 'anime') return formatCell(row[2]) ? highlight(row[2], query) : '';
     if (sheet.id === 'console') {
       var difficulty = formatCell(row[1]);
       return isEmptyCell(difficulty) ? '' : highlight(difficulty, query);
@@ -177,7 +178,7 @@
   // Ссылка на поиск в Google по записи: название + тип листа.
   function googleUrl(sheet, row) {
     var title = formatCell(row[0]);
-    var suffix = sheet.id === 'films' ? ' фильм' : sheet.id === 'books' ? ' книга' : ' игра';
+    var suffix = sheet.id === 'films' ? ' фильм' : sheet.id === 'anime' ? ' аниме' : sheet.id === 'books' ? ' книга' : ' игра';
     return 'https://www.google.com/search?q=' + encodeURIComponent(title + suffix);
   }
 
@@ -286,7 +287,7 @@
   function tableCellHtml(sheet, row, col, query) {
     var value = formatCell(row[col]);
     if (col === 0) return '<th class="t-title" scope="row">' + highlight(value, query) + '</th>';
-    if (sheet.id === 'films' && col === 1 && value !== '') {
+    if ((sheet.id === 'films' || sheet.id === 'anime') && col === 1 && value !== '') {
       return '<td><span class="chip rating rating-' + Math.round(Number(value)) + '">★ ' + esc(value.replace('.', ',')) + '</span></td>';
     }
     return '<td>' + highlight(value, query) + '</td>';
@@ -766,7 +767,7 @@
 
   // --- Обложки для новых записей ---
   function coverSource(sheet) {
-    if (sheet.id === 'films') return 'kp';
+    if (sheet.id === 'films' || sheet.id === 'anime') return 'kp';
     if (sheet.id === 'pc' || sheet.id === 'console' || sheet.id === 'mobile') return 'rawg';
     return '';
   }
@@ -878,7 +879,7 @@
       var type = 'text';
       var placeholder = '';
       if (i === 0) placeholder = 'Название';
-      else if (sheet.id === 'films' && name === 'Оценка') { placeholder = 'Например, 8 или 8,5'; }
+      else if ((sheet.id === 'films' || sheet.id === 'anime') && name === 'Оценка') { placeholder = 'Например, 8 или 8,5'; }
       else if (name === 'Автор') placeholder = 'Автор книги';
       else if (name === 'Консоль') placeholder = 'Например, PlayStation 5';
       else placeholder = 'Например, Normal';
@@ -889,7 +890,7 @@
   function renderAddFields() {
     var sheet = getSheet(el.addSheet.value);
     el.addFields.innerHTML = fieldDefs(sheet).map(function (f, i) {
-      var extra = (sheet.id === 'films' && i === 1) ? ' inputmode="decimal"' : '';
+      var extra = ((sheet.id === 'films' || sheet.id === 'anime') && i === 1) ? ' inputmode="decimal"' : '';
       return '<label class="field"><span>' + esc(f.name) + '</span><input id="add-f' + i + '" data-col="' + i + '" type="' + f.type + '" placeholder="' + esc(f.placeholder) + '"' + extra + ' autocomplete="off"></label>';
     }).join('');
     var src = coverSource(sheet);
@@ -991,7 +992,7 @@
     });
     if (dup) { setMsg(el.addMsg, 'Запись с таким названием уже есть на листе «' + sheet.name + '».'); return; }
     var row = sheet.columns.map(function (_, c) { return values[c] == null ? '' : values[c]; });
-    if (sheet.id === 'films' && row[1] !== '') {
+    if ((sheet.id === 'films' || sheet.id === 'anime') && row[1] !== '') {
       var num = Number(String(row[1]).replace(',', '.'));
       if (!isFinite(num) || num < 1 || num > 10) { setMsg(el.addMsg, 'Оценка должна быть числом от 1 до 10.'); return; }
       row[1] = Math.round(num * 10) / 10;
