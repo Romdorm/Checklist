@@ -20,6 +20,7 @@
     search: document.getElementById('search'),
     clear: document.getElementById('clear-search'),
     sortSelect: document.getElementById('sort-select'),
+    sortDir: document.getElementById('sort-dir'),
     cards: document.getElementById('cards'),
     loading: document.getElementById('loading'),
     empty: document.getElementById('empty'),
@@ -220,11 +221,20 @@
   function renderSortSelect(sheet) {
     var options = ['<option value="">Без сортировки</option>'];
     sheet.columns.forEach(function (name, i) {
-      options.push('<option value="' + i + ':asc">' + esc(name) + ' ↑</option>');
-      options.push('<option value="' + i + ':desc">' + esc(name) + ' ↓</option>');
+      options.push('<option value="' + i + '">' + esc(name) + '</option>');
     });
     el.sortSelect.innerHTML = options.join('');
-    el.sortSelect.value = state.sortCol === null ? '' : state.sortCol + ':' + state.sortDir;
+    el.sortSelect.value = state.sortCol === null ? '' : String(state.sortCol);
+    renderSortDir();
+  }
+
+  // Кнопка порядка сортировки: по возрастанию / по убыванию.
+  function renderSortDir() {
+    var asc = state.sortDir !== 'desc';
+    el.sortDir.textContent = asc ? '↑' : '↓';
+    el.sortDir.title = asc ? 'По возрастанию' : 'По убыванию';
+    el.sortDir.setAttribute('aria-label', 'Порядок сортировки: ' + (asc ? 'по возрастанию' : 'по убыванию'));
+    el.sortDir.disabled = state.sortCol === null;
   }
 
   function tableCellHtml(sheet, row, col, query) {
@@ -758,12 +768,17 @@
     el.sortSelect.addEventListener('change', function () {
       if (!el.sortSelect.value) {
         state.sortCol = null;
-        state.sortDir = 'asc';
       } else {
-        var p = el.sortSelect.value.split(':');
-        state.sortCol = Number(p[0]);
-        state.sortDir = p[1] === 'desc' ? 'desc' : 'asc';
+        state.sortCol = Number(el.sortSelect.value);
       }
+      renderSortDir();
+      renderView();
+    });
+
+    el.sortDir.addEventListener('click', function () {
+      if (state.sortCol === null) return;
+      state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
+      renderSortDir();
       renderView();
     });
 

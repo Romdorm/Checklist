@@ -85,6 +85,7 @@ main { flex: 1; width: 100%; max-width: calc(var(--wrap) + 2 * var(--gut)); marg
 #sort-select { padding: 11px 36px 11px 14px; border-radius: var(--r-m); border: 1px solid var(--line-2); background: rgba(8, 13, 22, .7) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a7b3c4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 16px 16px; color: var(--frost); font-size: 14px; cursor: pointer; appearance: none; -webkit-appearance: none; }
 #sort-select:hover { border-color: rgba(var(--fg-rgb), .32); }
 #sort-select option { background: #0e1626; color: var(--frost); }
+#sort-dir { width: 44px; padding: 0; height: 42px; font-size: 18px; line-height: 1; }
 
 /* Карточки записей */
 .cards-wrap { border-top: 1px solid var(--line); }
@@ -130,7 +131,7 @@ mark { background: rgba(52, 242, 232, .28); color: inherit; border-radius: 3px; 
   .search { max-width: none; flex-basis: 100%; }
   .toolbar-right { margin-left: 0; width: 100%; }
   .sort-label { display: none; }
-  #sort-select { width: 100%; }
+  #sort-select { flex: 1 1 auto; width: auto; min-width: 0; }
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px; padding: 16px 12px 20px; }
   .card-art { border-radius: 16px; }
   .card-title { font-size: 15px; }
@@ -207,6 +208,7 @@ mark { background: rgba(52, 242, 232, .28); color: inherit; border-radius: 3px; 
   .modal-body { padding: 16px 16px 18px; }
   .toolbar-right { flex-wrap: wrap; gap: 8px; }
   .view-toggle { flex: 1 1 100%; }
+  #sort-dir { height: 40px; }
   .view-btn { flex: 1; padding: 10px 12px; }
   .data-table td, .data-table tbody th, .data-table thead th { padding: 8px 10px; }
   .data-table .t-title { min-width: 130px; }
