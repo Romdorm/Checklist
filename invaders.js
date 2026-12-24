@@ -74,6 +74,7 @@
       alienDir: 1,
       alienX: 0,
       alienY: 0,
+      alienFrame: 0,
       alienStepTimer: 0,
       alienStepInterval: 900,
       alienBullets: [],
@@ -100,6 +101,7 @@
       state.alienX = 20;
       state.alienY = 40;
       state.alienDir = 1;
+      state.alienFrame = 0;
       state.alienStepInterval = Math.max(120, 900 - (wave - 1) * 120);
       state.alienStepTimer = state.alienStepInterval;
       state.alienBullets = [];
@@ -219,6 +221,7 @@
       state.alienStepTimer -= dt;
       if (state.alienStepTimer <= 0) {
         state.alienStepTimer = state.alienStepInterval;
+        state.alienFrame ^= 1;
         // check boundary
         var minX = Infinity, maxX = -Infinity;
         alive.forEach(function (a) {
@@ -409,20 +412,26 @@
 
       // ufo
       if (state.ufo) {
-        ctx.fillStyle = '#f00';
         var u = state.ufo;
-        ctx.fillRect(u.x, u.y, u.w, u.h);
+        ctx.fillStyle = '#f00';
+        // saucer shape
+        ctx.fillRect(u.x + 4, u.y, 8, 2);
+        ctx.fillRect(u.x, u.y + 2, 16, 4);
+        ctx.fillRect(u.x + 2, u.y + 6, 12, 2);
         ctx.fillStyle = '#fff';
-        ctx.fillRect(u.x + 2, u.y + 2, u.w - 4, 2);
+        ctx.fillRect(u.x + 5, u.y + 3, 2, 2);
+        ctx.fillRect(u.x + 9, u.y + 3, 2, 2);
       }
 
       // player
       if (state.mode === 'playing' || state.mode === 'attract') {
         ctx.fillStyle = '#0f0';
         var pl = state.player;
-        // ship shape
-        ctx.fillRect(pl.x - 6, pl.y, 12, 4);
-        ctx.fillRect(pl.x - 2, pl.y - 4, 4, 4);
+        // classic player ship (12x8)
+        ctx.fillRect(pl.x - 6, pl.y, 12, 2);
+        ctx.fillRect(pl.x - 4, pl.y - 2, 8, 2);
+        ctx.fillRect(pl.x - 2, pl.y - 4, 4, 2);
+        ctx.fillRect(pl.x - 1, pl.y - 6, 2, 2);
       }
 
       // bullets
@@ -482,25 +491,30 @@
       }
     }
 
+    var ALIEN_SPRITES = {
+      0: [ // top row (squid)
+        ['..XXXX..', '.XXXXXX.', 'XX.XX.XX', 'XXXXXXXX', '.XX..XX.', '..XXXX..', '.X....X.', 'X......X'],
+        ['..XXXX..', '.XXXXXX.', 'XX.XX.XX', 'XXXXXXXX', '.XX..XX.', '..XXXX..', 'X.X..X.X', '.X....X.']
+      ],
+      1: [ // middle rows (crab)
+        ['...XX...', '..XXXX..', '.XXXXXX.', 'XX.XX.XX', 'XXXXXXXX', '.X.XX.X.', 'X......X', '.X....X.'],
+        ['...XX...', '..XXXX..', '.XXXXXX.', 'XX.XX.XX', 'XXXXXXXX', '.X.XX.X.', '.X....X.', 'X......X']
+      ],
+      2: [ // bottom rows (octopus)
+        ['.X....X.', '..X..X..', '.XXXXXX.', 'XXX.XXXX', 'XXXXXXXX', '.X.XX.X.', 'X.X..X.X', '........'],
+        ['.X....X.', 'X.X..X.X', '.XXXXXX.', 'XXX.XXXX', 'XXXXXXXX', '.X.XX.X.', '..X..X..', '.X....X.']
+      ]
+    };
+    function spriteType(row) { return row === 0 ? 0 : (row <= 2 ? 1 : 2); }
     function drawAlien(x, y, row) {
-      // simple pixel sprites per row type
+      var frames = ALIEN_SPRITES[spriteType(row)];
+      var bmp = frames[state.alienFrame];
       ctx.fillStyle = '#fff';
-      if (row === 0) {
-        // top: small octopus-like
-        ctx.fillRect(x + 2, y, 4, 2);
-        ctx.fillRect(x, y + 2, 8, 4);
-        ctx.fillRect(x + 1, y + 6, 2, 2);
-        ctx.fillRect(x + 5, y + 6, 2, 2);
-      } else if (row <= 2) {
-        ctx.fillRect(x + 1, y, 6, 2);
-        ctx.fillRect(x, y + 2, 8, 4);
-        ctx.fillRect(x + 2, y + 6, 4, 2);
-      } else {
-        ctx.fillRect(x + 2, y, 4, 2);
-        ctx.fillRect(x, y + 2, 8, 2);
-        ctx.fillRect(x + 1, y + 4, 6, 2);
-        ctx.fillRect(x, y + 6, 2, 2);
-        ctx.fillRect(x + 6, y + 6, 2, 2);
+      for (var r = 0; r < bmp.length; r++) {
+        var line = bmp[r];
+        for (var c = 0; c < line.length; c++) {
+          if (line.charAt(c) === 'X') ctx.fillRect(x + c, y + r, 1, 1);
+        }
       }
     }
 
