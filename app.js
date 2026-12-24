@@ -464,7 +464,10 @@
       btn.setAttribute('aria-selected', btn.getAttribute('data-view') === state.view ? 'true' : 'false');
     });
 
-    positionGameAlien();
+    // Ждём, пока браузер пересчитает layout после вставки HTML.
+    requestAnimationFrame(function () {
+      requestAnimationFrame(positionGameAlien);
+    });
 
     // Счётчики.
     el.count.textContent = q || state.sortCol !== 0 || state.sortDir !== 'asc'
@@ -1470,6 +1473,10 @@
 
     var wrapRect = wrap.getBoundingClientRect();
     var targetRect = target.getBoundingClientRect();
+    if (!targetRect.width || !targetRect.height) {
+      alien.style.display = 'none';
+      return;
+    }
     var gap = 12;
 
     // Свободное место слева и справа от контента до краёв окна.
@@ -1704,7 +1711,9 @@
     bindDialogClose(el.addDialog);
     bindGame();
     drawGameAlien();
-    window.addEventListener('resize', function () { positionGameAlien(); });
+    window.addEventListener('resize', function () {
+      requestAnimationFrame(positionGameAlien);
+    });
     el.settingsForm.addEventListener('submit', saveSettings);
     el.settingsClear.addEventListener('click', clearSettings);
     el.settingsFileBtn.addEventListener('click', function () { el.settingsFile.click(); });
