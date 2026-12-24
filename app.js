@@ -170,7 +170,6 @@
 
   function cardSub(sheet, row, query) {
     if (sheet.id === 'books') return formatCell(row[1]) ? highlight(row[1], query) : '';
-    if (sheet.id === 'anime') return formatCell(row[2]) ? highlight(row[2], query) : '';
     if (sheet.id === 'console') {
       var difficulty = formatCell(row[1]);
       return isEmptyCell(difficulty) ? '' : highlight(difficulty, query);
@@ -453,6 +452,7 @@
   var STORE = { kp: 'collection.kpKey', rawg: 'collection.rawgKey', gh: 'collection.ghToken', view: 'collection.view', theme: 'collection.theme' };
   var REPO = { owner: 'Romdorm', repo: 'Checklist', branch: 'main', ownerLogin: 'romdorm' };
   var KP_API = 'https://kinopoiskapiunofficial.tech/api';
+  var SHIKI_API = 'https://shikimori.io/api/graphql';
   var RAWG_API = 'https://api.rawg.io/api';
   // Прокси картинок: отдаёт файл с CORS и обходит защиту от горячих ссылок.
   var IMG_PROXY = 'https://wsrv.nl/?url=';
@@ -770,7 +770,8 @@
 
   // --- Обложки для новых записей ---
   function coverSource(sheet) {
-    if (sheet.id === 'films' || sheet.id === 'anime') return 'kp';
+    if (sheet.id === 'films') return 'kp';
+    if (sheet.id === 'anime') return 'shikimori';
     if (sheet.id === 'pc' || sheet.id === 'console' || sheet.id === 'mobile') return 'rawg';
     return '';
   }
@@ -801,6 +802,24 @@
         var raw = f.posterUrlPreview || f.posterUrl;
         var sub = [f.year || '', f.type === 'TV_SERIES' ? 'сериал' : f.type === 'TV_SHOW' ? 'шоу' : ''].filter(Boolean).join(' · ');
         return { title: f.nameRu || f.nameEn || '—', sub: sub, img: proxied(raw, 220), full: proxied(raw, 640) };
+      });
+    }
+    if (src === 'shikimori') {
+      var gql = 'query($s: String) { animes(search: $s, limit: 8) { id name russian kind score poster { mainUrl originalUrl } } }';
+      var res3 = await fetch(SHIKI_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: gql, variables: { s: title } })
+      });
+      if (res3.status === 429) throw new Error('Shikimori API: слишком много запросов. Попробуйте позже.');
+      if (!res3.ok) throw new Error('Shikimori API: HTTP ' + res3.status);
+      var j3 = await res3.json();
+      if (j3.errors && j3.errors.length) throw new Error('Shikimori API: ' + (j3.errors[0].message || 'ошибка запроса'));
+      var kinds = { tv: 'сериал', movie: 'фильм', ova: 'OVA', ona: 'ONA', special: 'спешл' };
+      return ((j3.data && j3.data.animes) || []).filter(function (a) { return a.poster && (a.poster.originalUrl || a.poster.mainUrl); }).map(function (a) {
+        var raw = a.poster.originalUrl || a.poster.mainUrl;
+        var sub = [a.score ? '★ ' + a.score : '', kinds[a.kind] || a.kind || ''].filter(Boolean).join(' · ');
+        return { title: a.russian || a.name || '—', sub: sub, img: proxied(raw, 220), full: proxied(raw, 640) };
       });
     }
     if (src === 'rawg') {
@@ -898,7 +917,7 @@
     }).join('');
     var src = coverSource(sheet);
     el.addCoverBox.hidden = !src;
-    el.addCoverLabel.textContent = src === 'kp' ? 'Обложка (Kinopoisk)' : 'Обложка (RAWG)';
+    el.addCoverLabel.textContent = src === 'kp' ? 'Обложка (Kinopoisk)' : src === 'shikimori' ? 'Обложка (Shikimori)' : 'Обложка (RAWG)';
     resetCoverPick();
   }
 
