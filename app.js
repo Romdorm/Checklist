@@ -57,7 +57,11 @@
     findCover: document.getElementById('find-cover'),
     addMsg: document.getElementById('add-msg'),
     addSubmit: document.getElementById('add-submit'),
+    addDelete: document.getElementById('add-delete'),
+    themeBtn: document.getElementById('theme-btn'),
     toast: document.getElementById('toast'),
+    toastText: document.getElementById('toast-text'),
+    toastUndo: document.getElementById('toast-undo'),
     coverPreview: document.getElementById('cover-preview'),
     coverPreviewImg: document.getElementById('cover-preview-img'),
     uploadBar: document.getElementById('upload-bar')
@@ -442,7 +446,7 @@
 
   // ---------- Ключи API, доступ владельца и добавление записей ----------
 
-  var STORE = { kp: 'collection.kpKey', rawg: 'collection.rawgKey', gh: 'collection.ghToken', view: 'collection.view' };
+  var STORE = { kp: 'collection.kpKey', rawg: 'collection.rawgKey', gh: 'collection.ghToken', view: 'collection.view', theme: 'collection.theme' };
   var REPO = { owner: 'Romdorm', repo: 'Checklist', branch: 'main', ownerLogin: 'romdorm' };
   var KP_API = 'https://kinopoiskapiunofficial.tech/api';
   var RAWG_API = 'https://api.rawg.io/api';
@@ -458,11 +462,85 @@
   }
 
   var toastTimer = null;
-  function toast(text) {
-    el.toast.textContent = text;
+  var pendingUndo = null;
+  // toast(text, undo): если передать undo, в уведомлении появится кнопка «Отменить».
+  function toast(text, undo) {
+    el.toastText.textContent = text;
+    pendingUndo = undo || null;
+    el.toastUndo.hidden = !pendingUndo;
     el.toast.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.toast.hidden = true; }, 5000);
+    toastTimer = setTimeout(function () { el.toast.hidden = true; pendingUndo = null; }, pendingUndo ? 12000 : 5000);
+  }
+
+  // Тема: тёмная (по умолчанию) или светлая. Выбор хранится в браузере.
+  function currentTheme() {
+    return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  }
+
+  function applyTheme(theme) {
+    var light = theme === 'light';
+    if (light) document.documentElement.setAttribute('data-theme', 'light');
+    else document.documentElement.removeAttribute('data-theme');
+    el.themeBtn.title = light ? 'Тёмная тема' : 'Светлая тема';
+    el.themeBtn.setAttribute('aria-label', light ? 'Включить тёмную тему' : 'Включить светлую тему');
+    storeSet(STORE.theme, light ? 'light' : '');
+  }
+
+  // Отмена последнего изменения: возвращаем старую строку в свежий data.json.
+  async function runUndo() {
+    if (!pendingUndo) return;
+    var action = pendingUndo;
+    pendingUndo = null;
+    el.toastUndo.hidden = true;
+    el.toast.hidden = true;
+    if (!state.owner) { toast('Отмена доступна только владельцу.'); return; }
+    el.toastUndo.disabled = true;
+    showUploadBar();
+    try {
+      var applyRestore = function (baseData) {
+        var nd = JSON.parse(JSON.stringify(baseData));
+        var ns = nd.sheets.find(function (s) { return s.id === action.sheetId; });
+        if (!ns) throw new Error('Лист не найден в data.json.');
+        var key = String(action.title).trim().toLowerCase();
+        var idx = -1;
+        for (var ri = 0; ri < ns.rows.length; ri++) {
+          if (String(ns.rows[ri][0]).trim().toLowerCase() === key) { idx = ri; break; }
+        }
+        if (action.type === 'delete') {
+          if (idx >= 0) throw new Error('Запись «' + action.title + '» уже есть на листе.');
+          ns.rows.splice(Math.min(action.index, ns.rows.length), 0, action.row);
+        } else {
+          if (idx < 0) throw new Error('Запись «' + action.title + '» не найдена в data.json.');
+          ns.rows[idx] = action.row;
+        }
+        nd.totalRows = nd.sheets.reduce(function (a, s) { return a + s.rows.length; }, 0);
+        nd.updated = todayIso();
+        return nd;
+      };
+      var newData = null;
+      for (var attempt = 1; ; attempt++) {
+        var base = (await fetchRemoteData()).data;
+        newData = applyRestore(base);
+        try {
+          await commitDataJson(newData, action.message);
+          break;
+        } catch (err2) {
+          if (err2 && err2.status === 409 && attempt < 3) continue;
+          throw err2;
+        }
+      }
+      state.data = newData;
+      renderUpdated();
+      renderTabs();
+      renderView();
+      toast(action.done + ' Сайт обновится в течение 1–2 минут.');
+    } catch (err) {
+      toast('Отменить не удалось: ' + ((err && err.message) || 'ошибка') + '.');
+    } finally {
+      el.toastUndo.disabled = false;
+      hideUploadBar();
+    }
   }
 
   function setMsg(node, text) {
@@ -740,18 +818,51 @@
     return [];
   }
 
-  async function fetchImageBase64(url) {
+  async function fetchImageBlob(url) {
     var res = await fetch(url);
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    return blobToBase64(await res.blob());
+    return res.blob();
+  }
+
+  // Сжатие обложки: уменьшаем до 640 px по большей стороне и сохраняем в JPEG.
+  async function compressCover(blob) {
+    var url = URL.createObjectURL(blob);
+    try {
+      var img = await new Promise(function (resolve, reject) {
+        var image = new Image();
+        image.onload = function () { resolve(image); };
+        image.onerror = function () { reject(new Error('Не удалось прочитать изображение')); };
+        image.src = url;
+      });
+      var w = img.naturalWidth || img.width;
+      var h = img.naturalHeight || img.height;
+      if (!w || !h) throw new Error('Пустое изображение');
+      var scale = Math.min(1, 640 / Math.max(w, h));
+      var tw = Math.max(1, Math.round(w * scale));
+      var th = Math.max(1, Math.round(h * scale));
+      var canvas = document.createElement('canvas');
+      canvas.width = tw;
+      canvas.height = th;
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#0b1220';
+      ctx.fillRect(0, 0, tw, th);
+      ctx.drawImage(img, 0, 0, tw, th);
+      var out = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/jpeg', 0.85); });
+      if (!out) throw new Error('Не удалось сжать изображение');
+      return blobToBase64(out);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
   }
 
   async function downloadCover(candidate) {
+    var blob;
     try {
-      return await fetchImageBase64(candidate.full);
+      blob = await fetchImageBlob(candidate.full);
     } catch (e) {
-      return fetchImageBase64(proxied(candidate.full, 640));
+      blob = await fetchImageBlob(proxied(candidate.full, 640));
     }
+    return compressCover(blob);
   }
 
   function resetCoverPick() {
@@ -822,6 +933,7 @@
     state.edit = null;
     el.addTitle.textContent = 'Новая запись';
     el.addSubmit.textContent = 'Добавить';
+    el.addDelete.hidden = true;
     el.addSheet.disabled = false;
     el.addSheet.innerHTML = state.data.sheets.map(function (s) {
       return '<option value="' + s.id + '">' + esc(s.name) + '</option>';
@@ -843,6 +955,8 @@
     state.edit = { sheetId: sheet.id, rowIndex: rowIndex };
     el.addTitle.textContent = 'Редактирование записи';
     el.addSubmit.textContent = 'Сохранить';
+    el.addDelete.hidden = false;
+    el.addDelete.disabled = false;
     el.addSheet.innerHTML = '<option value="' + sheet.id + '">' + esc(sheet.name) + '</option>';
     el.addSheet.value = sheet.id;
     el.addSheet.disabled = true;
@@ -969,7 +1083,16 @@
       if (dataChanged) saveText = (edit ? 'Запись сохранена.' : 'Запись добавлена.') + coverNote + ' Сайт обновится в течение 1–2 минут.';
       else if (coverB64 && coverRel) saveText = (oldCover ? 'Обложка заменена.' : 'Обложка добавлена.') + ' Сайт обновится в течение 1–2 минут.';
       else saveText = coverNote.trim() || 'Изменений нет.';
-      toast(saveText);
+      // Для правки можно вернуть прежнее содержимое записи.
+      var undoAction = (dataChanged && edit) ? {
+        type: 'edit',
+        sheetId: sheet.id,
+        title: formatCell(row[0]),
+        row: oldRow,
+        message: 'Отменено изменение записи: ' + formatCell(row[0]) + ' (' + sheet.name + ')',
+        done: 'Изменение отменено.'
+      } : null;
+      toast(saveText, undoAction);
     } catch (err) {
       var msg = err && err.status === 409
         ? 'Файл data.json только что изменился. Обновите страницу и повторите.'
@@ -979,6 +1102,69 @@
       hideUploadBar();
       el.addSubmit.disabled = false;
       el.addSubmit.textContent = edit ? 'Сохранить' : 'Добавить';
+    }
+  }
+
+  // Удаление записи из окна редактирования. Обложку не трогаем: её вернёт кнопка «Отменить».
+  async function deleteRecord() {
+    if (!state.owner || !state.edit) return;
+    var sheet = getSheet(state.edit.sheetId);
+    var row = sheet.rows[state.edit.rowIndex];
+    if (!row) return;
+    var title = formatCell(row[0]);
+    if (!window.confirm('Удалить запись «' + title + '» с листа «' + sheet.name + '»?')) return;
+    el.addDelete.disabled = true;
+    showUploadBar();
+    var removedIndex = state.edit.rowIndex;
+    try {
+      var applyDel = function (baseData) {
+        var nd = JSON.parse(JSON.stringify(baseData));
+        var ns = nd.sheets.find(function (s) { return s.id === sheet.id; });
+        if (!ns) throw new Error('Лист «' + sheet.name + '» не найден в data.json.');
+        var key = title.trim().toLowerCase();
+        var idx = -1;
+        for (var ri = 0; ri < ns.rows.length; ri++) {
+          if (String(ns.rows[ri][0]).trim().toLowerCase() === key) { idx = ri; break; }
+        }
+        if (idx < 0) throw new Error('Запись «' + title + '» не найдена в data.json. Возможно, её уже удалили.');
+        ns.rows.splice(idx, 1);
+        removedIndex = idx;
+        nd.totalRows = nd.sheets.reduce(function (a, s) { return a + s.rows.length; }, 0);
+        nd.updated = todayIso();
+        return nd;
+      };
+      var newData = null;
+      for (var attempt = 1; ; attempt++) {
+        var base = (await fetchRemoteData()).data;
+        newData = applyDel(base);
+        try {
+          await commitDataJson(newData, 'Удалена запись: ' + title + ' (' + sheet.name + ')');
+          break;
+        } catch (err2) {
+          if (err2 && err2.status === 409 && attempt < 3) continue;
+          throw err2;
+        }
+      }
+      state.data = newData;
+      state.edit = null;
+      el.addDialog.close();
+      renderUpdated();
+      renderTabs();
+      renderView();
+      toast('Запись удалена. Сайт обновится в течение 1–2 минут.', {
+        type: 'delete',
+        sheetId: sheet.id,
+        title: title,
+        row: row,
+        index: removedIndex,
+        message: 'Возвращена запись: ' + title + ' (' + sheet.name + ')',
+        done: 'Запись восстановлена.'
+      });
+    } catch (err) {
+      setMsg(el.addMsg, (err && err.message) || 'Не удалось удалить запись.');
+    } finally {
+      el.addDelete.disabled = false;
+      hideUploadBar();
     }
   }
 
@@ -1112,6 +1298,12 @@
 
   function bindEvents() {
     state.view = storeGet(STORE.view) === 'table' ? 'table' : 'cards';
+    applyTheme(currentTheme());
+    el.themeBtn.addEventListener('click', function () {
+      applyTheme(currentTheme() === 'light' ? 'dark' : 'light');
+    });
+    el.toastUndo.addEventListener('click', runUndo);
+    el.addDelete.addEventListener('click', deleteRecord);
 
     el.tabs.addEventListener('click', function (e) {
       var btn = e.target.closest('.tab');
