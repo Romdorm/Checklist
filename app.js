@@ -265,8 +265,10 @@
 
   function tableHtml(sheet, rows, query) {
     var coverIdx = sheet.columns.length;
+    var canEdit = !!storeGet(STORE.gh);
     var head = '<tr><th class="t-cover" scope="col"></th>' +
-      sheet.columns.map(function (name) { return '<th scope="col">' + esc(name) + '</th>'; }).join('') + '</tr>';
+      sheet.columns.map(function (name) { return '<th scope="col">' + esc(name) + '</th>'; }).join('') +
+      (canEdit ? '<th class="t-actions" scope="col"></th>' : '') + '</tr>';
     var body = rows.map(function (row) {
       var title = formatCell(row[0]);
       var cover = formatCell(row[coverIdx]);
@@ -274,9 +276,14 @@
       var pic = cover
         ? '<img src="' + esc(coverSrc) + '" alt="" loading="lazy" decoding="async">'
         : '<span class="mono" aria-hidden="true">' + esc(monogram(title)) + '</span>';
+      var editCell = canEdit
+        ? '<td class="t-actions"><button class="card-edit row-edit" type="button" data-edit="' + sheet.rows.indexOf(row) + '" aria-label="Редактировать запись" title="Редактировать">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg></button></td>'
+        : '';
       return '<tr data-href="' + esc(googleUrl(sheet, row)) + '" title="Найти в Google: ' + esc(title) + '">' +
         '<td class="t-cover"><div class="t-art">' + pic + '</div></td>' +
         sheet.columns.map(function (_, c) { return tableCellHtml(sheet, row, c, query); }).join('') +
+        editCell +
       '</tr>';
     }).join('');
     return '<thead>' + head + '</thead><tbody>' + body + '</tbody>';
@@ -873,8 +880,15 @@
       });
     });
 
-    // Клик по строке таблицы открывает поиск в Google.
+    // Клик по строке таблицы открывает поиск в Google; клик по карандашу — редактирование.
     el.dataTable.addEventListener('click', function (e) {
+      var btn = e.target.closest('.row-edit');
+      if (btn) {
+        e.preventDefault();
+        e.stopPropagation();
+        onEditClick(state.sheetId, Number(btn.getAttribute('data-edit')));
+        return;
+      }
       var tr = e.target.closest('tbody tr');
       var href = tr && tr.getAttribute('data-href');
       if (!href) return;
