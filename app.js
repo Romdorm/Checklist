@@ -1467,13 +1467,11 @@
 
     function positionGameAlien() {
     var alien = el.playBtn;
-    var wrap = el.cardsWrap;
-    var target = document.querySelector('.hero');
-    if (!alien || !wrap || !target) return;
+    var wrap = document.getElementById('top');
+    if (!alien || !wrap) return;
 
     var wrapRect = wrap.getBoundingClientRect();
-    var targetRect = target.getBoundingClientRect();
-    if (!targetRect.width || !targetRect.height) {
+    if (!wrapRect.width || !wrapRect.height) {
       alien.style.display = 'none';
       return;
     }
@@ -1484,10 +1482,10 @@
     alien.style.width = aw + 'px';
     alien.style.height = ah + 'px';
 
-    var maxX = Math.max(0, targetRect.width - aw);
-    var maxY = Math.max(0, targetRect.height - ah);
-    var x = targetRect.left - wrapRect.left + Math.floor(Math.random() * (maxX + 1));
-    var y = targetRect.top - wrapRect.top + Math.floor(Math.random() * (maxY + 1));
+    var maxX = Math.max(0, wrapRect.width - aw);
+    var maxY = Math.max(0, wrapRect.height - ah);
+    var x = Math.floor(Math.random() * (maxX + 1));
+    var y = Math.floor(Math.random() * (maxY + 1));
 
     alien.style.left = Math.round(x) + 'px';
     alien.style.top = Math.round(y) + 'px';
