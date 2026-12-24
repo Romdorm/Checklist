@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
   <div class="upload-bar" id="upload-bar" hidden aria-hidden="true"></div>
@@ -31,10 +31,6 @@
         <span>Моя<b>Коллекция</b></span>
       </a>
       <div class="top-actions">
-        <button class="btn ghost play-btn" id="play-btn" type="button" aria-label="Играть в Space Invaders" title="Space Invaders">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg>
-          <span>Играть</span>
-        </button>
         <button class="btn primary add-btn" id="add-btn" type="button" aria-label="Добавить запись" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           <span>Добавить запись</span>
@@ -74,6 +70,7 @@
       </div>
 
       <div class="cards-wrap" id="cards-wrap">
+        <canvas class="game-alien" id="play-btn" width="64" height="32" aria-label="Играть в Space Invaders" title="Space Invaders" tabindex="0"></canvas>
         <div class="loading" id="loading">Загрузка данных…</div>
         <div class="cards" id="cards" hidden></div>
         <div class="table-wrap" id="table-wrap" hidden>

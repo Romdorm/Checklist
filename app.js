@@ -25,6 +25,7 @@
     sortSelect: document.getElementById('sort-select'),
     sortDir: document.getElementById('sort-dir'),
     cards: document.getElementById('cards'),
+    cardsWrap: document.getElementById('cards-wrap'),
     loading: document.getElementById('loading'),
     empty: document.getElementById('empty'),
     reset: document.getElementById('reset-filters'),
@@ -462,6 +463,8 @@
     el.viewBtns.forEach(function (btn) {
       btn.setAttribute('aria-selected', btn.getAttribute('data-view') === state.view ? 'true' : 'false');
     });
+
+    positionGameAlien();
 
     // Счётчики.
     el.count.textContent = q || state.sortCol !== 0 || state.sortDir !== 'asc'
@@ -1443,6 +1446,51 @@
   }
 
   // Игра Space Invaders: эмулятор запускается по кнопке и работает, пока окно открыто.
+  function drawGameAlien() {
+    var canvas = el.playBtn;
+    if (!canvas || !canvas.getContext) return;
+    var ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    var bytes = [0x00,0x00,0x00,0x78,0x1D,0xBE,0x6C,0x3C,0x3C,0x3C,0x6C,0xBE,0x1D,0x78,0x00,0x00];
+    ctx.fillStyle = '#fff';
+    var scale = 4;
+    for (var r = 0; r < bytes.length; r++) {
+      var byte = bytes[r];
+      for (var c = 0; c < 8; c++) {
+        if ((byte >> c) & 1) ctx.fillRect(r * scale, (7 - c) * scale, scale, scale);
+      }
+    }
+  }
+
+  function positionGameAlien() {
+    var alien = el.playBtn;
+    if (!alien || !el.cardsWrap) return;
+    var wrap = el.cardsWrap;
+    var target = el.tableWrap.hidden ? el.cards : el.tableWrap;
+    if (!target) return;
+    var wrapRect = wrap.getBoundingClientRect();
+    var targetRect = target.getBoundingClientRect();
+    var aw = alien.offsetWidth || 64;
+    var ah = alien.offsetHeight || 32;
+    var side = Math.random() < 0.5 ? 'left' : 'right';
+    var gap = 12;
+    var x = side === 'left'
+      ? targetRect.left - wrapRect.left - aw - gap
+      : targetRect.right - wrapRect.left + gap;
+    if (x < 0 || x + aw > wrapRect.width) {
+      x = side === 'left'
+        ? targetRect.right - wrapRect.left + gap
+        : targetRect.left - wrapRect.left - aw - gap;
+    }
+    if (x < 0) x = 0;
+    if (x + aw > wrapRect.width) x = Math.max(0, wrapRect.width - aw);
+    var baseY = targetRect.top - wrapRect.top;
+    var maxY = Math.min(200, Math.max(0, targetRect.height - ah));
+    var y = baseY + Math.floor(Math.random() * (maxY + 1));
+    alien.style.left = x + 'px';
+    alien.style.top = y + 'px';
+  }
+
   function bindGame() {
     if (!el.gameDialog || !el.playBtn || !el.gameCanvas || !window.SpaceInvaders) return;
     var game = null;
@@ -1627,6 +1675,8 @@
     bindDialogClose(el.settingsDialog);
     bindDialogClose(el.addDialog);
     bindGame();
+    drawGameAlien();
+    window.addEventListener('resize', function () { positionGameAlien(); });
     el.settingsForm.addEventListener('submit', saveSettings);
     el.settingsClear.addEventListener('click', clearSettings);
     el.settingsFileBtn.addEventListener('click', function () { el.settingsFile.click(); });
