@@ -346,23 +346,26 @@
       }
     }
 
+    function bulletRect(bullet) {
+      if (bullet.type === undefined) return { x: bullet.x - 1, y: bullet.y, w: 2, h: 6 };
+      if (bullet.type === 0) return { x: bullet.x - 1, y: bullet.y, w: 2, h: 4 };
+      if (bullet.type === 1) return { x: bullet.x - 2, y: bullet.y, w: 4, h: 2 };
+      return { x: bullet.x - 1, y: bullet.y, w: 2, h: 2 };
+    }
     function checkShieldHit(bullet, isPlayer) {
+      var r = bulletRect(bullet);
       state.shields.forEach(function (sh) {
-        var gx = Math.floor((bullet.x - sh.x) / sh.pw);
-        var gy = Math.floor((bullet.y - sh.y) / sh.ph);
-        if (gy < 0 || gy >= sh.grid.length) return;
-        if (gx < 0 || gx >= sh.grid[0].length) return;
-        if (sh.grid[gy][gx]) {
-          // erode a small crater like original
-          for (var dy = -1; dy <= 1; dy++) {
-            for (var dx = -1; dx <= 1; dx++) {
-              var nx = gx + dx;
-              var ny = gy + dy;
-              if (ny >= 0 && ny < sh.grid.length && nx >= 0 && nx < sh.grid[0].length) {
-                sh.grid[ny][nx] = false;
-              }
-            }
+        var x0 = Math.floor((r.x - sh.x) / sh.pw) - 1;
+        var x1 = Math.floor((r.x + r.w - 1 - sh.x) / sh.pw) + 1;
+        var y0 = Math.floor((r.y - sh.y) / sh.ph) - 1;
+        var y1 = Math.floor((r.y + r.h - 1 - sh.y) / sh.ph) + 1;
+        var hit = false;
+        for (var gy = Math.max(0, y0); gy <= Math.min(sh.grid.length - 1, y1); gy++) {
+          for (var gx = Math.max(0, x0); gx <= Math.min(sh.grid[0].length - 1, x1); gx++) {
+            if (sh.grid[gy][gx]) { sh.grid[gy][gx] = false; hit = true; }
           }
+        }
+        if (hit) {
           bullet.dead = true;
           bullet.y = H + 10;
         }
