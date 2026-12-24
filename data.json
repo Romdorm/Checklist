@@ -1,6 +1,9 @@
 {
   "updated": "2026-12-24",
   "totalRows": 447,
+  "coverVersions": {
+    "covers/pc/resident-evil-2-remake.jpg": "1798109679164"
+  },
   "sheets": [
     {
       "id": "pc",
