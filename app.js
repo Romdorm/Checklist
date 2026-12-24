@@ -84,6 +84,21 @@
     return state.data.sheets.find(function (s) { return s.id === id; }) || state.data.sheets[0];
   }
 
+  // Вкладка «Всё» показывает записи всех листов вместе.
+  var ALL_ID = 'all';
+
+  function sheetById(id) {
+    return state.data.sheets.find(function (s) { return s.id === id; }) || null;
+  }
+
+  function allEntries() {
+    var list = [];
+    state.data.sheets.forEach(function (sheet) {
+      sheet.rows.forEach(function (row, idx) { list.push({ sheet: sheet, row: row, idx: idx }); });
+    });
+    return list;
+  }
+
   function isNumericColumn(sheet, col) {
     return sheet.id === 'films' && col === 1;
   }
@@ -158,12 +173,12 @@
     return 'https://www.google.com/search?q=' + encodeURIComponent(title + suffix);
   }
 
-  function cardHtml(sheet, row, query, rowIndex) {
+  function cardHtml(sheet, row, query, rowIndex, showSheet) {
     var title = formatCell(row[0]);
     var href = googleUrl(sheet, row);
     // Кнопка редактирования показывается только при введённом GitHub token.
     var editBtn = storeGet(STORE.gh)
-      ? '<button class="card-edit" type="button" data-edit="' + rowIndex + '" aria-label="Редактировать запись" title="Редактировать">' +
+      ? '<button class="card-edit" type="button" data-edit="' + rowIndex + '" data-sheet="' + sheet.id + '" aria-label="Редактировать запись" title="Редактировать">' +
           '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg></button>'
       : '';
     // Обложка лежит последним элементом строки; если её нет — рисуем заглушку.
@@ -177,6 +192,7 @@
         })();
     var artStyle = cover ? '' : ' style="background:linear-gradient(145deg,' + coverPalettes[hashText(title) % coverPalettes.length].join(',') + ')"';
     var chips = cardChips(sheet, row, query);
+    if (showSheet) chips = '<span class="chip sheet-chip">' + esc(sheet.name) + '</span>' + chips;
     var sub = cardSub(sheet, row, query);
     return '<a class="card" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" title="Найти в Google: ' + esc(title) + '">' +
       '<div class="card-art"' + artStyle + '>' +
@@ -228,18 +244,23 @@
   }
 
   function renderTabs() {
-    el.tabs.innerHTML = state.data.sheets.map(function (sheet) {
-      var active = sheet.id === state.data.sheets.find(function (s) { return s.id === state.sheetId; }).id;
-      return '<button class="tab" type="button" role="tab" id="tab-' + sheet.id + '" aria-selected="' + active + '" aria-controls="cards" data-sheet="' + sheet.id + '">' +
-        esc(sheet.name) + '<span class="n">' + sheet.rows.length + '</span></button>';
-    }).join('');
+    var tabs = ['<button class="tab" type="button" role="tab" id="tab-' + ALL_ID + '" aria-selected="' + (state.sheetId === ALL_ID) + '" aria-controls="cards" data-sheet="' + ALL_ID + '">Всё<span class="n">' + state.data.totalRows + '</span></button>'];
+    state.data.sheets.forEach(function (sheet) {
+      tabs.push('<button class="tab" type="button" role="tab" id="tab-' + sheet.id + '" aria-selected="' + (sheet.id === state.sheetId) + '" aria-controls="cards" data-sheet="' + sheet.id + '">' +
+        esc(sheet.name) + '<span class="n">' + sheet.rows.length + '</span></button>');
+    });
+    el.tabs.innerHTML = tabs.join('');
   }
 
   function renderSortSelect(sheet) {
     var options = ['<option value="">Без сортировки</option>'];
-    sheet.columns.forEach(function (name, i) {
-      options.push('<option value="' + i + '">' + esc(name) + '</option>');
-    });
+    if (sheet.id === ALL_ID) {
+      options.push('<option value="0">Название</option>');
+    } else {
+      sheet.columns.forEach(function (name, i) {
+        options.push('<option value="' + i + '">' + esc(name) + '</option>');
+      });
+    }
     el.sortSelect.innerHTML = options.join('');
     el.sortSelect.value = state.sortCol === null ? '' : String(state.sortCol);
     renderSortDir();
@@ -289,37 +310,116 @@
     return '<thead>' + head + '</thead><tbody>' + body + '</tbody>';
   }
 
+  // Записи всех листов: поиск и сортировка по названию.
+  function filteredEntries() {
+    var list = allEntries();
+    var q = state.query.trim().toLowerCase();
+    if (q) {
+      list = list.filter(function (e) {
+        for (var c = 0; c < e.sheet.columns.length; c++) {
+          if (String(e.row[c]).toLowerCase().indexOf(q) !== -1) return true;
+        }
+        return false;
+      });
+    }
+    if (state.sortCol !== null) {
+      var dir = state.sortDir === 'desc' ? -1 : 1;
+      var indexed = list.map(function (e, i) { return { e: e, i: i }; });
+      indexed.sort(function (a, b) {
+        var av = a.e.row[0], bv = b.e.row[0];
+        var aEmpty = av === '' || av === null || av === undefined;
+        var bEmpty = bv === '' || bv === null || bv === undefined;
+        if (aEmpty && bEmpty) return a.i - b.i;
+        if (aEmpty) return 1;
+        if (bEmpty) return -1;
+        var cmp = collator.compare(String(av), String(bv));
+        return cmp === 0 ? a.i - b.i : cmp * dir;
+      });
+      list = indexed.map(function (x) { return x.e; });
+    }
+    return list;
+  }
+
+  function tableHtmlAll(entries, query) {
+    var canEdit = !!storeGet(STORE.gh);
+    var head = '<tr><th class="t-cover" scope="col"></th><th scope="col">Лист</th><th scope="col">Название</th><th scope="col">Детали</th>' +
+      (canEdit ? '<th class="t-actions" scope="col"></th>' : '') + '</tr>';
+    var body = entries.map(function (e) {
+      var sheet = e.sheet, row = e.row;
+      var title = formatCell(row[0]);
+      var cover = formatCell(row[sheet.columns.length]);
+      var coverSrc = state.localCovers[cover] || cover;
+      var pic = cover
+        ? '<img src="' + esc(coverSrc) + '" alt="" loading="lazy" decoding="async">'
+        : '<span class="mono" aria-hidden="true">' + esc(monogram(title)) + '</span>';
+      var details = [];
+      for (var c = 1; c < sheet.columns.length; c++) {
+        var v = formatCell(row[c]);
+        if (isEmptyCell(v)) continue;
+        details.push(sheet.columns[c] + ': ' + v);
+      }
+      var editCell = canEdit
+        ? '<td class="t-actions"><button class="card-edit row-edit" type="button" data-edit="' + e.idx + '" data-sheet="' + sheet.id + '" aria-label="Редактировать запись" title="Редактировать">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg></button></td>'
+        : '';
+      return '<tr data-href="' + esc(googleUrl(sheet, row)) + '" title="Найти в Google: ' + esc(title) + '">' +
+        '<td class="t-cover"><div class="t-art">' + pic + '</div></td>' +
+        '<td class="t-sheet">' + esc(sheet.name) + '</td>' +
+        '<th class="t-title" scope="row">' + highlight(title, query) + '</th>' +
+        '<td>' + (details.length ? details.map(function (d) { return highlight(d, query); }).join(' · ') : '—') + '</td>' +
+        editCell +
+      '</tr>';
+    }).join('');
+    return '<thead>' + head + '</thead><tbody>' + body + '</tbody>';
+  }
+
   function renderView() {
-    var sheet = getSheet(state.sheetId);
-    var rows = filteredRows(sheet);
     var q = state.query.trim();
     var isTable = state.view === 'table';
+    var all = state.sheetId === ALL_ID;
+    var count, total, title;
 
-    if (isTable) {
-      el.dataTable.innerHTML = tableHtml(sheet, rows, q);
+    if (all) {
+      var entries = filteredEntries();
+      count = entries.length;
+      total = state.data.totalRows;
+      title = 'Всё';
+      if (isTable) {
+        el.dataTable.innerHTML = tableHtmlAll(entries, q);
+      } else {
+        el.cards.innerHTML = entries.map(function (e) { return cardHtml(e.sheet, e.row, q, e.idx, true); }).join('');
+      }
     } else {
-      el.cards.innerHTML = rows.map(function (row) { return cardHtml(sheet, row, q, sheet.rows.indexOf(row)); }).join('');
+      var sheet = getSheet(state.sheetId);
+      var rows = filteredRows(sheet);
+      count = rows.length;
+      total = sheet.rows.length;
+      title = sheet.name;
+      if (isTable) {
+        el.dataTable.innerHTML = tableHtml(sheet, rows, q);
+      } else {
+        el.cards.innerHTML = rows.map(function (row) { return cardHtml(sheet, row, q, sheet.rows.indexOf(row)); }).join('');
+      }
     }
 
-    el.cards.hidden = isTable || rows.length === 0;
-    el.tableWrap.hidden = !isTable || rows.length === 0;
-    el.empty.hidden = rows.length !== 0;
+    el.cards.hidden = isTable || count === 0;
+    el.tableWrap.hidden = !isTable || count === 0;
+    el.empty.hidden = count !== 0;
 
     el.viewBtns.forEach(function (btn) {
       btn.setAttribute('aria-selected', btn.getAttribute('data-view') === state.view ? 'true' : 'false');
     });
 
     // Счётчики.
-    var total = sheet.rows.length;
     el.count.textContent = q || state.sortCol !== 0 || state.sortDir !== 'asc'
-      ? 'Показано ' + rows.length + ' из ' + total
+      ? 'Показано ' + count + ' из ' + total
       : 'Записей: ' + total;
 
-    document.title = sheet.name + ' — Моя Коллекция';
+    document.title = title + ' — Моя Коллекция';
   }
 
   function selectSheet(id) {
-    var sheet = getSheet(id);
+    var sheet = id === ALL_ID ? { id: ALL_ID } : getSheet(id);
     state.sheetId = sheet.id;
     state.sortCol = 0;
     state.sortDir = 'asc';
@@ -664,7 +764,7 @@
     el.addSheet.innerHTML = state.data.sheets.map(function (s) {
       return '<option value="' + s.id + '">' + esc(s.name) + '</option>';
     }).join('');
-    el.addSheet.value = state.sheetId;
+    el.addSheet.value = sheetById(state.sheetId) ? state.sheetId : state.data.sheets[0].id;
     setMsg(el.addMsg, '');
     renderAddFields();
     el.addDialog.showModal();
@@ -756,7 +856,8 @@
       state.edit = null;
       if (coverB64 && coverRel) state.localCovers[coverRel] = 'data:image/jpeg;base64,' + coverB64;
       renderUpdated();
-      selectSheet(sheet.id);
+      if (state.sheetId === ALL_ID) { renderTabs(); renderView(); }
+      else selectSheet(sheet.id);
       el.addDialog.close();
       toast((edit ? 'Запись сохранена.' : 'Запись добавлена.') + coverNote + ' Сайт обновится в течение 1–2 минут.');
     } catch (err) {
@@ -886,7 +987,7 @@
       if (btn) {
         e.preventDefault();
         e.stopPropagation();
-        onEditClick(state.sheetId, Number(btn.getAttribute('data-edit')));
+        onEditClick(btn.getAttribute('data-sheet') || state.sheetId, Number(btn.getAttribute('data-edit')));
         return;
       }
       var tr = e.target.closest('tbody tr');
@@ -925,7 +1026,7 @@
 
     window.addEventListener('hashchange', function () {
       var id = location.hash.replace('#', '');
-      if (state.data && id !== state.sheetId && getSheet(id).id === id) selectSheet(id);
+      if (state.data && id !== state.sheetId && (id === ALL_ID || sheetById(id))) selectSheet(id);
     });
 
     el.addBtn.addEventListener('click', openAdd);
@@ -934,7 +1035,7 @@
       if (!btn) return;
       e.preventDefault();
       e.stopPropagation();
-      onEditClick(state.sheetId, Number(btn.getAttribute('data-edit')));
+      onEditClick(btn.getAttribute('data-sheet') || state.sheetId, Number(btn.getAttribute('data-edit')));
     });
     el.addDialog.addEventListener('close', function () { state.edit = null; });
     el.settingsDialog.addEventListener('close', function () { state.pendingEdit = null; });
@@ -970,7 +1071,7 @@
         state.data = data;
         state.totalRows = data.totalRows || data.sheets.reduce(function (a, s) { return a + s.rows.length; }, 0);
         var fromHash = location.hash.replace('#', '');
-        var initial = data.sheets.some(function (s) { return s.id === fromHash; }) ? fromHash : data.sheets[0].id;
+        var initial = (fromHash === ALL_ID || data.sheets.some(function (s) { return s.id === fromHash; })) ? fromHash : data.sheets[0].id;
         renderUpdated();
         el.loading.hidden = true;
         selectSheet(initial);

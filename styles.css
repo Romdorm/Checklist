@@ -107,6 +107,7 @@ main { flex: 1; width: 100%; max-width: calc(var(--wrap) + 2 * var(--gut)); marg
 .rating-7, .rating-6 { background: rgba(244, 248, 252, .14); color: var(--frost); }
 .rating-5, .rating-4 { background: rgba(245, 184, 61, .2); color: #f5c66e; }
 .rating-1, .rating-2, .rating-3 { background: rgba(255, 99, 99, .22); color: #ff9c9c; }
+.chip.sheet-chip { background: rgba(52, 242, 232, .18); color: var(--cyan); }
 .card-title { margin: 0; min-width: 0; color: var(--frost); font: 600 17px/1.25 Figtree, system-ui, sans-serif; overflow-wrap: anywhere; transition: color .2s; }
 .card:hover .card-title { color: var(--cyan); }
 .card-sub { margin: -6px 0 0; min-width: 0; color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -205,6 +206,7 @@ mark { background: rgba(52, 242, 232, .28); color: inherit; border-radius: 3px; 
 .data-table .t-title { font-weight: 600; min-width: 180px; }
 .data-table .t-cover { width: 62px; padding-right: 4px; }
 .data-table .t-actions { width: 52px; padding-left: 0; text-align: right; }
+.data-table .t-sheet { color: var(--muted); white-space: nowrap; }
 .row-edit { position: static; width: 30px; height: 30px; display: inline-grid; border-radius: 8px; border: 1px solid var(--line-2); background: rgba(8, 13, 22, .6); color: var(--muted); }
 .row-edit:hover { background: rgba(52, 242, 232, .18); border-color: rgba(52, 242, 232, .45); color: var(--cyan); }
 .t-art { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 9px; border: 1px solid var(--line); background: linear-gradient(145deg, #1b3a50, #0c1a2a); overflow: hidden; }
