@@ -1450,7 +1450,7 @@
       ArrowLeft: 'left', KeyA: 'left',
       ArrowRight: 'right', KeyD: 'right',
       Space: 'fire', ArrowUp: 'fire', KeyW: 'fire',
-      Enter: 'coin', KeyC: 'coin', Digit1: 'start1'
+      Enter: 'start1', Digit1: 'start1'
     };
     function ensure() {
       if (!game) {
@@ -1472,8 +1472,7 @@
       if (!key) return;
       e.preventDefault();
       if (e.repeat) return;
-      if (key === 'coin') ensure().pressCoin();
-      else ensure().setKey(key, true);
+      ensure().setKey(key, true);
     });
     el.gameDialog.addEventListener('keyup', function (e) {
       var key = keyMap[e.code];
@@ -1489,8 +1488,7 @@
       var key = btn.getAttribute('data-game-key');
       function down(e) {
         e.preventDefault();
-        if (key === 'coin') ensure().pressCoin();
-        else ensure().setKey(key, true);
+        ensure().setKey(key, true);
       }
       function up() {
         if (key !== 'coin' && game) game.setKey(key, false);

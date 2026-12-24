@@ -148,11 +148,6 @@
     }
 
     function startGame() {
-      if (state.credits <= 0 && state.mode !== 'playing') {
-        // allow free play if no credits? require coin
-        if (state.credits <= 0) { snd.beep(120, 0.1, 'square', 0.1); return; }
-      }
-      if (state.credits > 0) state.credits--;
       resetGame();
       state.mode = 'playing';
       snd.beep(440, 0.1, 'square', 0.1);
@@ -468,10 +463,6 @@
         ctx.fillRect(4 + i * 14, H - 10, 10, 6);
         ctx.fillRect(4 + i * 14 + 3, H - 14, 4, 4);
       }
-      ctx.fillStyle = '#fff';
-      ctx.textAlign = 'center';
-      ctx.fillText('CREDIT ' + state.credits, W / 2, H - 2);
-
       // attract / gameover overlays
       if (state.mode === 'attract') {
         ctx.fillStyle = '#fff';
@@ -479,8 +470,7 @@
         ctx.textAlign = 'center';
         ctx.fillText('SPACE INVADERS', W / 2, H / 2 - 20);
         ctx.font = '8px monospace';
-        ctx.fillText('INSERT COIN', W / 2, H / 2);
-        ctx.fillText('PRESS 1 TO START', W / 2, H / 2 + 12);
+        ctx.fillText('PRESS SPACE TO START', W / 2, H / 2 + 4);
       }
       if (state.mode === 'gameover') {
         ctx.fillStyle = '#f00';
@@ -489,7 +479,7 @@
         ctx.fillText('GAME OVER', W / 2, H / 2);
         ctx.fillStyle = '#fff';
         ctx.font = '8px monospace';
-        ctx.fillText('PRESS 1 TO PLAY', W / 2, H / 2 + 16);
+        ctx.fillText('PRESS SPACE TO PLAY', W / 2, H / 2 + 16);
       }
     }
 
@@ -572,7 +562,7 @@
     function setKey(name, down) {
       if (name === 'left') state.keys.left = down;
       else if (name === 'right') state.keys.right = down;
-      else if (name === 'fire') { state.keys.fire = down; if (down) tryFire(); }
+      else if (name === 'fire') { state.keys.fire = down; if (down) { if (state.mode !== 'playing') startGame(); else tryFire(); } }
       else if (name === 'start1' && down) startGame();
     }
     function pressCoin() {
