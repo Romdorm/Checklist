@@ -67,7 +67,10 @@
     toastUndo: document.getElementById('toast-undo'),
     coverPreview: document.getElementById('cover-preview'),
     coverPreviewImg: document.getElementById('cover-preview-img'),
-    uploadBar: document.getElementById('upload-bar')
+    uploadBar: document.getElementById('upload-bar'),
+    playBtn: document.getElementById('play-btn'),
+    gameDialog: document.getElementById('game-dialog'),
+    gameCanvas: document.getElementById('game-canvas')
   };
 
   function esc(value) {
@@ -1439,6 +1442,67 @@
     });
   }
 
+  // Игра Space Invaders: эмулятор запускается по кнопке и работает, пока окно открыто.
+  function bindGame() {
+    if (!el.gameDialog || !el.playBtn || !el.gameCanvas || !window.SpaceInvaders) return;
+    var game = null;
+    var keyMap = {
+      ArrowLeft: 'left', KeyA: 'left',
+      ArrowRight: 'right', KeyD: 'right',
+      Space: 'fire', ArrowUp: 'fire', KeyW: 'fire',
+      Enter: 'coin', KeyC: 'coin', Digit1: 'start1'
+    };
+    function ensure() {
+      if (!game) {
+        game = window.SpaceInvaders.create(el.gameCanvas);
+        el.gameDialog._game = game;
+      }
+      return game;
+    }
+    el.playBtn.addEventListener('click', function () {
+      ensure().start();
+      el.gameDialog.showModal();
+    });
+    bindDialogClose(el.gameDialog);
+    el.gameDialog.addEventListener('close', function () {
+      if (game) game.stop();
+    });
+    el.gameDialog.addEventListener('keydown', function (e) {
+      var key = keyMap[e.code];
+      if (!key) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      if (key === 'coin') ensure().pressCoin();
+      else ensure().setKey(key, true);
+    });
+    el.gameDialog.addEventListener('keyup', function (e) {
+      var key = keyMap[e.code];
+      if (!key || key === 'coin') return;
+      e.preventDefault();
+      if (game) game.setKey(key, false);
+    });
+    window.addEventListener('blur', function () {
+      if (!game) return;
+      ['left', 'right', 'fire', 'start1'].forEach(function (k) { game.setKey(k, false); });
+    });
+    Array.prototype.forEach.call(el.gameDialog.querySelectorAll('[data-game-key]'), function (btn) {
+      var key = btn.getAttribute('data-game-key');
+      function down(e) {
+        e.preventDefault();
+        if (key === 'coin') ensure().pressCoin();
+        else ensure().setKey(key, true);
+      }
+      function up() {
+        if (key !== 'coin' && game) game.setKey(key, false);
+      }
+      btn.addEventListener('pointerdown', down);
+      btn.addEventListener('pointerup', up);
+      btn.addEventListener('pointercancel', up);
+      btn.addEventListener('pointerleave', up);
+      btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    });
+  }
+
   function bindEvents() {
     state.view = storeGet(STORE.view) === 'table' ? 'table' : 'cards';
     applyTheme(currentTheme());
@@ -1564,6 +1628,7 @@
     el.settingsBtn.addEventListener('click', openSettings);
     bindDialogClose(el.settingsDialog);
     bindDialogClose(el.addDialog);
+    bindGame();
     el.settingsForm.addEventListener('submit', saveSettings);
     el.settingsClear.addEventListener('click', clearSettings);
     el.settingsFileBtn.addEventListener('click', function () { el.settingsFile.click(); });

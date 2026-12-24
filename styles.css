@@ -201,6 +201,20 @@ mark { background: rgba(52, 242, 232, .28); color: inherit; border-radius: 3px; 
 .btn.danger:hover { background: rgba(255, 99, 99, .16); border-color: rgba(255, 99, 99, .6); }
 .modal-actions .danger { margin-right: auto; }
 
+/* Окно игры Space Invaders */
+.game-modal { width: min(420px, calc(100vw - 28px)); }
+.play-btn svg { fill: currentColor; stroke: none; }
+.game-body { align-items: stretch; }
+.game-shell { display: flex; justify-content: center; padding: 10px; border-radius: var(--r-m); border: 1px solid var(--line); background: radial-gradient(90% 80% at 50% 0%, #12222f, #05080e); }
+.game-shell canvas { display: block; width: auto; height: min(58vh, 420px); max-width: 100%; aspect-ratio: 224 / 256; border-radius: 8px; image-rendering: pixelated; background: #05080e; box-shadow: 0 0 0 1px rgba(52, 242, 232, .18), 0 0 26px rgba(52, 242, 232, .12); }
+.game-controls { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.game-pad { display: flex; gap: 8px; }
+.game-pad .btn { min-width: 46px; touch-action: none; user-select: none; -webkit-user-select: none; }
+@media (max-width: 760px) {
+  .play-btn { padding: 10px; }
+  .play-btn span { display: none; }
+}
+
 /* Переключатель вида: карточки / таблица */
 .view-toggle { display: inline-flex; padding: 3px; border: 1px solid var(--line-2); border-radius: var(--r-m); background: rgba(8, 13, 22, .7); }
 .field .view-toggle { display: flex; }

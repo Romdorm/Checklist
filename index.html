@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
   <div class="upload-bar" id="upload-bar" hidden aria-hidden="true"></div>
@@ -31,6 +31,10 @@
         <span>Моя<b>Коллекция</b></span>
       </a>
       <div class="top-actions">
+        <button class="btn ghost play-btn" id="play-btn" type="button" aria-label="Играть в Space Invaders" title="Space Invaders">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg>
+          <span>Играть</span>
+        </button>
         <button class="btn primary add-btn" id="add-btn" type="button" aria-label="Добавить запись" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           <span>Добавить запись</span>
@@ -170,6 +174,32 @@
     </form>
   </dialog>
 
+  <dialog class="modal game-modal" id="game-dialog" aria-labelledby="game-title">
+    <div class="modal-body game-body">
+      <header class="modal-head">
+        <h2 id="game-title">Space Invaders</h2>
+        <button class="modal-x" type="button" data-close aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="game-shell">
+        <canvas id="game-canvas" width="224" height="256" aria-label="Экран игры Space Invaders"></canvas>
+      </div>
+      <div class="game-controls">
+        <div class="game-pad">
+          <button type="button" class="btn ghost small" data-game-key="left" aria-label="Влево">←</button>
+          <button type="button" class="btn ghost small" data-game-key="right" aria-label="Вправо">→</button>
+          <button type="button" class="btn ghost small" data-game-key="fire">Огонь</button>
+        </div>
+        <div class="game-pad">
+          <button type="button" class="btn ghost small" data-game-key="coin">Монета</button>
+          <button type="button" class="btn primary small" data-game-key="start1">Старт</button>
+        </div>
+      </div>
+      <p class="modal-note">Клавиши: ← → или A D — движение, Пробел — огонь, Enter — монета, 1 — старт. Esc — закрыть.</p>
+    </div>
+  </dialog>
+
   <div class="cover-preview" id="cover-preview" aria-hidden="true" hidden>
     <img id="cover-preview-img" alt="">
   </div>
@@ -179,6 +209,7 @@
     <button class="toast-undo" id="toast-undo" type="button" hidden>Отменить</button>
   </div>
 
-  <script src="app.js?v=14" defer></script>
+  <script src="invaders.js?v=1" defer></script>
+  <script src="app.js?v=15" defer></script>
 </body>
 </html>
