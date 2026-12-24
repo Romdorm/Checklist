@@ -1469,20 +1469,38 @@
     if (!alien || !wrap || !target) return;
     var wrapRect = wrap.getBoundingClientRect();
     var targetRect = target.getBoundingClientRect();
-    var aw = alien.offsetWidth || 64;
-    var ah = alien.offsetHeight || 32;
     var gap = 12;
+    var marginL = targetRect.left;
+    var marginR = window.innerWidth - targetRect.right;
     var side = Math.random() < 0.5 ? 'left' : 'right';
     var sides = [side, side === 'left' ? 'right' : 'left'];
-    var x = null;
+    // pick first side that can fit at some scale
+    var chosenSide = sides[0];
     for (var s = 0; s < sides.length; s++) {
-      var curSide = sides[s];
-      var curX = curSide === 'left'
-        ? targetRect.left - wrapRect.left - aw - gap
-        : targetRect.right - wrapRect.left + gap;
-      if (curX >= -aw && curX + aw <= wrapRect.width + aw) { x = curX; break; }
+      var avail = sides[s] === 'left' ? marginL : marginR;
+      if (avail >= 16 + gap) { chosenSide = sides[s]; break; }
     }
-    if (x === null) x = targetRect.left - wrapRect.left - aw - gap;
+    var avail = chosenSide === 'left' ? marginL : marginR;
+    var scale = 4;
+    if (avail < 64 + gap) scale = 2;
+    if (avail < 32 + gap) scale = 1;
+    var aw = 16 * scale;
+    var ah = 8 * scale;
+    alien.style.width = aw + 'px';
+    alien.style.height = ah + 'px';
+    var x = chosenSide === 'left'
+      ? targetRect.left - wrapRect.left - aw - gap
+      : targetRect.right - wrapRect.left + gap;
+    // clamp to wrap/viewport so it stays fully visible
+    if (x < 0) x = 0;
+    if (x + aw > wrapRect.width) x = Math.max(0, wrapRect.width - aw);
+    // if clamping would overlap the table, push outside on the chosen side instead
+    var tableLeftRel = targetRect.left - wrapRect.left;
+    var tableRightRel = targetRect.right - wrapRect.left;
+    if (x + aw > tableLeftRel && x < tableRightRel) {
+      if (chosenSide === 'left') x = Math.max(0, tableLeftRel - aw - gap);
+      else x = Math.min(wrapRect.width - aw, tableRightRel + gap);
+    }
     var maxY = Math.max(0, Math.min(200, targetRect.height - ah));
     var y = targetRect.top - wrapRect.top + Math.floor(Math.random() * (maxY + 1));
     alien.style.left = x + 'px';
