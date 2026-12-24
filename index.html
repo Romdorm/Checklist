@@ -58,10 +58,6 @@
           </button>
         </label>
         <div class="toolbar-right">
-          <div class="view-toggle" role="tablist" aria-label="Вид">
-            <button class="view-btn" type="button" role="tab" data-view="cards" aria-selected="true" title="Карточки">Карточки</button>
-            <button class="view-btn" type="button" role="tab" data-view="table" aria-selected="false" title="Таблица">Таблица</button>
-          </div>
           <label class="sort-label" for="sort-select">Сортировка</label>
           <select id="sort-select" aria-label="Сортировка"></select>
           <button class="btn sort-dir" id="sort-dir" type="button" aria-label="Порядок сортировки" title="По возрастанию">↑</button>
@@ -103,6 +99,13 @@
         </button>
       </header>
       <p class="modal-note">Ключи хранятся только в этом браузере (localStorage) и не записываются в файлы сайта.</p>
+      <div class="field">
+        <span>Вид записей</span>
+        <div class="view-toggle" role="tablist" aria-label="Вид">
+          <button class="view-btn" type="button" role="tab" data-view="cards" aria-selected="true">Карточки</button>
+          <button class="view-btn" type="button" role="tab" data-view="table" aria-selected="false">Таблица</button>
+        </div>
+      </div>
       <label class="field">
         <span>Kinopoisk Unofficial API key</span>
         <input id="set-kp" type="password" autocomplete="off" spellcheck="false" placeholder="Ключ для обложек фильмов">

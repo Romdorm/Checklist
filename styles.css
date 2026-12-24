@@ -187,6 +187,8 @@ mark { background: rgba(52, 242, 232, .28); color: inherit; border-radius: 3px; 
 
 /* Переключатель вида: карточки / таблица */
 .view-toggle { display: inline-flex; padding: 3px; border: 1px solid var(--line-2); border-radius: var(--r-m); background: rgba(8, 13, 22, .7); }
+.field .view-toggle { display: flex; }
+.field .view-toggle .view-btn { flex: 1; padding: 10px 12px; font-size: 14px; }
 .view-btn { padding: 8px 13px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 600; line-height: 1; cursor: pointer; transition: color .2s, background .2s; white-space: nowrap; }
 .view-btn:hover { color: var(--frost); }
 .view-btn[aria-selected="true"] { background: rgba(52, 242, 232, .16); color: var(--cyan); }
@@ -212,9 +214,7 @@ mark { background: rgba(52, 242, 232, .28); color: inherit; border-radius: 3px; 
   .add-btn span { display: none; }
   .modal-body { padding: 16px 16px 18px; }
   .toolbar-right { flex-wrap: wrap; gap: 8px; }
-  .view-toggle { flex: 1 1 100%; }
   #sort-dir { height: 40px; }
-  .view-btn { flex: 1; padding: 10px 12px; }
   .data-table td, .data-table tbody th, .data-table thead th { padding: 8px 10px; }
   .data-table .t-title { min-width: 130px; }
 }

@@ -331,7 +331,7 @@
 
   // ---------- Ключи API, доступ владельца и добавление записей ----------
 
-  var STORE = { kp: 'collection.kpKey', rawg: 'collection.rawgKey', gh: 'collection.ghToken' };
+  var STORE = { kp: 'collection.kpKey', rawg: 'collection.rawgKey', gh: 'collection.ghToken', view: 'collection.view' };
   var REPO = { owner: 'Romdorm', repo: 'Checklist', branch: 'main', ownerLogin: 'romdorm' };
   var KP_API = 'https://kinopoiskapiunofficial.tech/api';
   var RAWG_API = 'https://api.rawg.io/api';
@@ -836,6 +836,8 @@
   }
 
   function bindEvents() {
+    state.view = storeGet(STORE.view) === 'table' ? 'table' : 'cards';
+
     el.tabs.addEventListener('click', function (e) {
       var btn = e.target.closest('.tab');
       if (btn) selectSheet(btn.getAttribute('data-sheet'));
@@ -863,7 +865,11 @@
         var view = btn.getAttribute('data-view') === 'table' ? 'table' : 'cards';
         if (state.view === view) return;
         state.view = view;
-        renderView();
+        storeSet(STORE.view, view);
+        if (state.data && state.sheetId) renderView();
+        el.viewBtns.forEach(function (b) {
+          b.setAttribute('aria-selected', b.getAttribute('data-view') === state.view ? 'true' : 'false');
+        });
       });
     });
 
