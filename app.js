@@ -561,7 +561,8 @@
     var res = await fetch(url, {
       method: opts.method || 'GET',
       headers: headers,
-      body: opts.body ? JSON.stringify(opts.body) : undefined
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+      cache: 'no-store'
     });
     if (!res.ok) {
       var message = '';
@@ -609,7 +610,7 @@
   async function putCoverFile(path, base64, message) {
     var url = ghContentsUrl(path);
     var body = { message: message, content: base64, branch: REPO.branch };
-    var existing = await fetch(url + '?ref=' + encodeURIComponent(REPO.branch), { headers: ghHeaders() });
+    var existing = await fetch(url + '?ref=' + encodeURIComponent(REPO.branch) + '&t=' + Date.now(), { headers: ghHeaders(), cache: 'no-store' });
     if (existing.ok) { body.sha = (await existing.json()).sha; }
     else if (existing.status !== 404) throw new Error('GitHub: HTTP ' + existing.status);
     await ghRequest(url, { method: 'PUT', body: body });
@@ -617,13 +618,24 @@
 
   async function commitDataJson(data, message) {
     var url = ghContentsUrl('data.json');
-    var res = await fetch(url + '?ref=' + encodeURIComponent(REPO.branch), { headers: ghHeaders() });
+    var res = await fetch(url + '?ref=' + encodeURIComponent(REPO.branch) + '&t=' + Date.now(), { headers: ghHeaders(), cache: 'no-store' });
     if (!res.ok) throw new Error('GitHub: HTTP ' + res.status);
     var info = await res.json();
     await ghRequest(url, {
       method: 'PUT',
       body: { message: message, content: utf8ToBase64(serializeData(data)), sha: info.sha, branch: REPO.branch }
     });
+  }
+
+  // Свежий data.json с GitHub без кэша браузера — нужен для повтора при конфликте.
+  async function fetchRemoteData() {
+    var res = await fetch(ghContentsUrl('data.json') + '?ref=' + encodeURIComponent(REPO.branch) + '&t=' + Date.now(), { headers: ghHeaders(), cache: 'no-store' });
+    if (!res.ok) throw new Error('GitHub: HTTP ' + res.status);
+    var info = await res.json();
+    var bin = atob(String(info.content || '').replace(/\s+/g, ''));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return { sha: info.sha, data: JSON.parse(new TextDecoder().decode(bytes)) };
   }
 
   // --- Обложки для новых записей ---
@@ -826,8 +838,6 @@
     el.addSubmit.disabled = true;
     el.addSubmit.textContent = 'Сохранение…';
     try {
-      var newData = JSON.parse(JSON.stringify(state.data));
-      var ns = newData.sheets.find(function (s) { return s.id === sheet.id; });
       var coverIdx = sheet.columns.length;
       var oldCover = oldRow ? formatCell(oldRow[coverIdx]) : '';
       var coverRel = '';
@@ -848,11 +858,30 @@
       } else if (oldCover) {
         row[coverIdx] = oldCover;
       }
-      if (edit && ns.rows[edit.rowIndex]) ns.rows[edit.rowIndex] = row;
-      else ns.rows.push(row);
-      newData.totalRows = newData.sheets.reduce(function (a, s) { return a + s.rows.length; }, 0);
-      newData.updated = todayIso();
-      await commitDataJson(newData, (edit ? 'Изменена запись: ' : 'Добавлена запись: ') + row[0] + ' (' + sheet.name + ')');
+      var applyRow = function (baseData) {
+        var nd = JSON.parse(JSON.stringify(baseData));
+        var ns = nd.sheets.find(function (s) { return s.id === sheet.id; });
+        if (!ns) throw new Error('Лист «' + sheet.name + '» не найден в data.json.');
+        if (edit && ns.rows[edit.rowIndex]) ns.rows[edit.rowIndex] = row;
+        else ns.rows.push(row);
+        nd.totalRows = nd.sheets.reduce(function (a, s) { return a + s.rows.length; }, 0);
+        nd.updated = todayIso();
+        return nd;
+      };
+      var commitMsg = (edit ? 'Изменена запись: ' : 'Добавлена запись: ') + row[0] + ' (' + sheet.name + ')';
+      var newData = null;
+      // При конфликте (409) берём свежий data.json с GitHub и повторяем без перезагрузки страницы.
+      for (var attempt = 1; ; attempt++) {
+        var base = attempt === 1 ? state.data : (await fetchRemoteData()).data;
+        newData = applyRow(base);
+        try {
+          await commitDataJson(newData, commitMsg);
+          break;
+        } catch (err2) {
+          if (err2 && err2.status === 409 && attempt < 3) continue;
+          throw err2;
+        }
+      }
 
       state.data = newData;
       state.edit = null;
