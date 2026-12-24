@@ -148,8 +148,16 @@
     return '';
   }
 
+  // Ссылка на поиск в Google по записи: название + тип листа.
+  function googleUrl(sheet, row) {
+    var title = formatCell(row[0]);
+    var suffix = sheet.id === 'films' ? ' фильм' : sheet.id === 'books' ? ' книга' : ' игра';
+    return 'https://www.google.com/search?q=' + encodeURIComponent(title + suffix);
+  }
+
   function cardHtml(sheet, row, query) {
     var title = formatCell(row[0]);
+    var href = googleUrl(sheet, row);
     // Обложка лежит последним элементом строки; если её нет — рисуем заглушку.
     var cover = formatCell(row[sheet.columns.length]);
     var coverSrc = state.localCovers[cover] || cover;
@@ -162,14 +170,14 @@
     var artStyle = cover ? '' : ' style="background:linear-gradient(145deg,' + coverPalettes[hashText(title) % coverPalettes.length].join(',') + ')"';
     var chips = cardChips(sheet, row, query);
     var sub = cardSub(sheet, row, query);
-    return '<article class="card">' +
+    return '<a class="card" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" title="Найти в Google: ' + esc(title) + '">' +
       '<div class="card-art"' + artStyle + '>' +
         art +
         (chips ? '<div class="chips">' + chips + '</div>' : '') +
       '</div>' +
       '<h2 class="card-title">' + highlight(title, query) + '</h2>' +
       (sub ? '<p class="card-sub">' + sub + '</p>' : '') +
-    '</article>';
+    '</a>';
   }
 
   function filteredRows(sheet) {
@@ -257,7 +265,7 @@
       var pic = cover
         ? '<img src="' + esc(coverSrc) + '" alt="" loading="lazy" decoding="async">'
         : '<span class="mono" aria-hidden="true">' + esc(monogram(title)) + '</span>';
-      return '<tr>' +
+      return '<tr data-href="' + esc(googleUrl(sheet, row)) + '" title="Найти в Google: ' + esc(title) + '">' +
         '<td class="t-cover"><div class="t-art">' + pic + '</div></td>' +
         sheet.columns.map(function (_, c) { return tableCellHtml(sheet, row, c, query); }).join('') +
       '</tr>';
@@ -789,6 +797,14 @@
         state.view = view;
         renderView();
       });
+    });
+
+    // Клик по строке таблицы открывает поиск в Google.
+    el.dataTable.addEventListener('click', function (e) {
+      var tr = e.target.closest('tbody tr');
+      var href = tr && tr.getAttribute('data-href');
+      if (!href) return;
+      window.open(href, '_blank', 'noopener');
     });
 
     el.search.addEventListener('input', function () {
