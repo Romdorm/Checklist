@@ -490,14 +490,12 @@
     return s.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'cover';
   }
 
-  // Адрес обложки с версией: после замены файла версия меняется, и браузер не берёт старую картинку из кэша.
+  // Адрес обложки. Новая обложка из этого браузера показывается из локального кэша, пока копия не устареет.
   function coverSrcFor(cover) {
     if (!cover) return '';
-    // Новая обложка, загруженная из этого браузера: пока сайт не обновился, показываем сохранённую копию.
     var cached = state.coverCache[cover];
-    var v = state.data && state.data.coverVersions ? state.data.coverVersions[cover] : '';
-    if (cached && cached.data && (!cached.v || cached.v !== v)) return cached.data;
-    return v ? cover + '?v=' + encodeURIComponent(v) : cover;
+    if (cached && cached.data) return cached.data;
+    return cover;
   }
 
   var COVER_CACHE_KEY = 'collection.coverCache';
@@ -514,16 +512,14 @@
     try { localStorage.setItem(COVER_CACHE_KEY, JSON.stringify(state.coverCache)); } catch (e) { /* место кончилось — не страшно */ }
   }
 
-  // Убираем из кэша старые записи и записи, которые уже пришли с сайта.
+  // Убираем из кэша старые записи.
   function pruneCoverCache() {
     var cache = readCoverCache();
-    var versions = (state.data && state.data.coverVersions) || {};
     var now = Date.now();
     var kept = {};
     Object.keys(cache).forEach(function (path) {
       var item = cache[path];
       if (!item || !item.data) return;
-      if (item.v && versions[path] === item.v) return;
       if (now - (item.t || 0) > 24 * 60 * 60 * 1000) return;
       kept[path] = item;
     });
@@ -531,9 +527,9 @@
     writeCoverCache();
   }
 
-  function cacheCover(path, dataUrl, version) {
+  function cacheCover(path, dataUrl) {
     var cache = readCoverCache();
-    cache[path] = { v: version, data: dataUrl, t: Date.now() };
+    cache[path] = { data: dataUrl, t: Date.now() };
     var keys = Object.keys(cache);
     while (keys.length > 8) { delete cache[keys.shift()]; }
     state.coverCache = cache;
@@ -578,14 +574,6 @@
     L.push('{');
     L.push('  "updated": ' + JSON.stringify(d.updated) + ',');
     L.push('  "totalRows": ' + d.totalRows + ',');
-    if (d.coverVersions && Object.keys(d.coverVersions).length) {
-      var cvKeys = Object.keys(d.coverVersions);
-      L.push('  "coverVersions": {');
-      cvKeys.forEach(function (k, ki) {
-        L.push('    ' + JSON.stringify(k) + ': ' + JSON.stringify(d.coverVersions[k]) + (ki < cvKeys.length - 1 ? ',' : ''));
-      });
-      L.push('  },');
-    }
     L.push('  "sheets": [');
     d.sheets.forEach(function (s, si) {
       L.push('    {');
@@ -919,8 +907,11 @@
       } else if (oldCover) {
         row[coverIdx] = oldCover;
       }
-      // Новая версия обложки: по ней браузеры других устройств загрузят новый файл, а не старый из кэша.
-      var coverStamp = (coverB64 && coverRel) ? String(Date.now()) : '';
+      // При замене обложки data.json не меняется: обновляется только файл обложки.
+      var rowChanged = !edit || sheet.columns.some(function (_, c) {
+        return String(oldRow[c] == null ? '' : oldRow[c]).trim() !== String(row[c] == null ? '' : row[c]).trim();
+      });
+      var dataChanged = !edit || rowChanged || String(oldRow[coverIdx] == null ? '' : oldRow[coverIdx]) !== String(row[coverIdx] == null ? '' : row[coverIdx]);
       var applyRow = function (baseData) {
         var nd = JSON.parse(JSON.stringify(baseData));
         var ns = nd.sheets.find(function (s) { return s.id === sheet.id; });
@@ -929,38 +920,39 @@
         else ns.rows.push(row);
         nd.totalRows = nd.sheets.reduce(function (a, s) { return a + s.rows.length; }, 0);
         nd.updated = todayIso();
-        if (coverStamp) {
-          nd.coverVersions = nd.coverVersions || {};
-          nd.coverVersions[coverRel] = coverStamp;
-        }
         return nd;
       };
       var commitMsg = (edit ? 'Изменена запись: ' : 'Добавлена запись: ') + row[0] + ' (' + sheet.name + ')';
-      var newData = null;
-      // При конфликте (409) берём свежий data.json с GitHub и повторяем без перезагрузки страницы.
-      for (var attempt = 1; ; attempt++) {
-        var base = attempt === 1 ? state.data : (await fetchRemoteData()).data;
-        newData = applyRow(base);
-        try {
-          await commitDataJson(newData, commitMsg);
-          break;
-        } catch (err2) {
-          if (err2 && err2.status === 409 && attempt < 3) continue;
-          throw err2;
+      var newData = state.data;
+      if (dataChanged) {
+        // При конфликте (409) берём свежий data.json с GitHub и повторяем без перезагрузки страницы.
+        for (var attempt = 1; ; attempt++) {
+          var base = attempt === 1 ? state.data : (await fetchRemoteData()).data;
+          newData = applyRow(base);
+          try {
+            await commitDataJson(newData, commitMsg);
+            break;
+          } catch (err2) {
+            if (err2 && err2.status === 409 && attempt < 3) continue;
+            throw err2;
+          }
         }
       }
 
       state.data = newData;
       state.edit = null;
       if (coverB64 && coverRel) {
-        var coverDataUrl = 'data:image/jpeg;base64,' + coverB64;
-        cacheCover(coverRel, coverDataUrl, coverStamp);
+        cacheCover(coverRel, 'data:image/jpeg;base64,' + coverB64);
       }
       renderUpdated();
       if (state.sheetId === ALL_ID) { renderTabs(); renderView(); }
       else selectSheet(sheet.id);
       el.addDialog.close();
-      toast((edit ? 'Запись сохранена.' : 'Запись добавлена.') + coverNote + ' Сайт обновится в течение 1–2 минут.');
+      var saveText;
+      if (dataChanged) saveText = (edit ? 'Запись сохранена.' : 'Запись добавлена.') + coverNote + ' Сайт обновится в течение 1–2 минут.';
+      else if (coverB64 && coverRel) saveText = (oldCover ? 'Обложка заменена.' : 'Обложка добавлена.') + ' Сайт обновится в течение 1–2 минут.';
+      else saveText = coverNote.trim() || 'Изменений нет.';
+      toast(saveText);
     } catch (err) {
       var msg = err && err.status === 409
         ? 'Файл data.json только что изменился. Обновите страницу и повторите.'
