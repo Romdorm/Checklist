@@ -1068,7 +1068,7 @@
     }, { passive: true });
     window.addEventListener('resize', hideCoverPreview);
 
-    // Наведение на обложку: через секунду показываем картинку целиком.
+    // Наведение на обложку: через 0,5 секунды показываем картинку целиком.
     document.addEventListener('mouseover', function (e) {
       var art = e.target.closest ? e.target.closest('.card-art, .t-art') : null;
       var img = art ? art.querySelector('.cover, img') : null;
@@ -1077,7 +1077,7 @@
       previewTarget = art;
       previewTimer = setTimeout(function () {
         if (previewTarget === art && art.isConnected) showCoverPreview(img);
-      }, 1000);
+      }, 500);
     });
     document.addEventListener('mouseout', function (e) {
       var art = e.target.closest ? e.target.closest('.card-art, .t-art') : null;
