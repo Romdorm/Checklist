@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=10">
+  <link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
   <div class="upload-bar" id="upload-bar" hidden aria-hidden="true"></div>
@@ -70,7 +70,6 @@
       </div>
 
       <div class="cards-wrap" id="cards-wrap">
-        <canvas class="game-alien" id="play-btn" width="64" height="32" aria-label="Играть в Space Invaders" title="Space Invaders" tabindex="0"></canvas>
         <div class="loading" id="loading">Загрузка данных…</div>
         <div class="cards" id="cards" hidden></div>
         <div class="table-wrap" id="table-wrap" hidden>
@@ -81,6 +80,7 @@
           <span>Попробуйте изменить запрос или выбрать другой лист.</span>
           <button type="button" id="reset-filters">Сбросить поиск</button>
         </div>
+        <canvas class="game-alien" id="play-btn" width="64" height="32" aria-label="Играть в Space Invaders" title="Space Invaders" tabindex="0"></canvas>
       </div>
 
       <div class="table-foot">
@@ -206,6 +206,6 @@
   </div>
 
   <script src="invaders.js?v=8" defer></script>
-  <script src="app.js?v=21" defer></script>
+  <script src="app.js?v=22" defer></script>
 </body>
 </html>
