@@ -1462,31 +1462,29 @@
     }
   }
 
-  function positionGameAlien() {
+    function positionGameAlien() {
     var alien = el.playBtn;
-    if (!alien || !el.cardsWrap) return;
     var wrap = el.cardsWrap;
     var target = el.tableWrap.hidden ? el.cards : el.tableWrap;
-    if (!target) return;
+    if (!alien || !wrap || !target) return;
     var wrapRect = wrap.getBoundingClientRect();
     var targetRect = target.getBoundingClientRect();
     var aw = alien.offsetWidth || 64;
     var ah = alien.offsetHeight || 32;
-    var side = Math.random() < 0.5 ? 'left' : 'right';
     var gap = 12;
-    var x = side === 'left'
-      ? targetRect.left - wrapRect.left - aw - gap
-      : targetRect.right - wrapRect.left + gap;
-    if (x < 0 || x + aw > wrapRect.width) {
-      x = side === 'left'
-        ? targetRect.right - wrapRect.left + gap
-        : targetRect.left - wrapRect.left - aw - gap;
+    var side = Math.random() < 0.5 ? 'left' : 'right';
+    var sides = [side, side === 'left' ? 'right' : 'left'];
+    var x = null;
+    for (var s = 0; s < sides.length; s++) {
+      var curSide = sides[s];
+      var curX = curSide === 'left'
+        ? targetRect.left - wrapRect.left - aw - gap
+        : targetRect.right - wrapRect.left + gap;
+      if (curX >= -aw && curX + aw <= wrapRect.width + aw) { x = curX; break; }
     }
-    if (x < 0) x = 0;
-    if (x + aw > wrapRect.width) x = Math.max(0, wrapRect.width - aw);
-    var baseY = targetRect.top - wrapRect.top;
-    var maxY = Math.min(200, Math.max(0, targetRect.height - ah));
-    var y = baseY + Math.floor(Math.random() * (maxY + 1));
+    if (x === null) x = targetRect.left - wrapRect.left - aw - gap;
+    var maxY = Math.max(0, Math.min(200, targetRect.height - ah));
+    var y = targetRect.top - wrapRect.top + Math.floor(Math.random() * (maxY + 1));
     alien.style.left = x + 'px';
     alien.style.top = y + 'px';
   }
