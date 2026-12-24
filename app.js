@@ -1482,9 +1482,20 @@
     alien.style.width = aw + 'px';
     alien.style.height = ah + 'px';
 
-    var maxX = Math.max(0, wrapRect.width - aw);
+    // Не перекрываем бренд и элементы управления: ищем свободный промежуток между ними.
+    var brand = wrap.querySelector('.brand');
+    var actions = wrap.querySelector('.top-actions');
+    var brandRect = brand ? brand.getBoundingClientRect() : null;
+    var actionsRect = actions ? actions.getBoundingClientRect() : null;
+    var leftBound = brandRect ? (brandRect.right - wrapRect.left + 8) : 8;
+    var rightBound = actionsRect ? (actionsRect.left - wrapRect.left - aw - 8) : (wrapRect.width - aw - 8);
+    if (rightBound < leftBound) {
+      alien.style.display = 'none';
+      return;
+    }
+    var maxX = Math.max(0, rightBound - leftBound);
     var maxY = Math.max(0, wrapRect.height - ah);
-    var x = Math.floor(Math.random() * (maxX + 1));
+    var x = leftBound + Math.floor(Math.random() * (maxX + 1));
     var y = Math.floor(Math.random() * (maxY + 1));
 
     alien.style.left = Math.round(x) + 'px';
