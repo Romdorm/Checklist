@@ -1467,48 +1467,56 @@
     var wrap = el.cardsWrap;
     var target = el.tableWrap.hidden ? el.cards : el.tableWrap;
     if (!alien || !wrap || !target) return;
+
     var wrapRect = wrap.getBoundingClientRect();
     var targetRect = target.getBoundingClientRect();
     var gap = 12;
+
+    // Свободное место слева и справа от контента до краёв окна.
     var marginL = targetRect.left;
     var marginR = window.innerWidth - targetRect.right;
-    var side = Math.random() < 0.5 ? 'left' : 'right';
-    var sides = [side, side === 'left' ? 'right' : 'left'];
-    // pick first side that can fit at some scale
-    var chosenSide = sides[0];
-    for (var s = 0; s < sides.length; s++) {
-      var avail = sides[s] === 'left' ? marginL : marginR;
-      if (avail >= 16 + gap) { chosenSide = sides[s]; break; }
-    }
-    var avail = chosenSide === 'left' ? marginL : marginR;
+
+    // Выбираем сторону, где помещается пришелец; если места нет ни с одной — прячем.
     var scale = 4;
-    if (avail < 64 + gap) scale = 2;
-    if (avail < 32 + gap) scale = 1;
+    var side = null;
+    if (marginL >= 16 * scale + gap) side = 'left';
+    else if (marginR >= 16 * scale + gap) side = 'right';
+    else if (marginL >= 16 * 2 + gap) { side = 'left'; scale = 2; }
+    else if (marginR >= 16 * 2 + gap) { side = 'right'; scale = 2; }
+    else if (marginL >= 16 * 1 + gap) { side = 'left'; scale = 1; }
+    else if (marginR >= 16 * 1 + gap) { side = 'right'; scale = 1; }
+
+    if (!side) {
+      alien.style.display = 'none';
+      return;
+    }
+    alien.style.display = '';
+
     var aw = 16 * scale;
     var ah = 8 * scale;
     alien.style.width = aw + 'px';
     alien.style.height = ah + 'px';
+
+    // Координаты внутри .cards-wrap (у него position: relative).
     var tableLeftRel = targetRect.left - wrapRect.left;
     var tableRightRel = targetRect.right - wrapRect.left;
-    var x = chosenSide === 'left'
+
+    var x = side === 'left'
       ? tableLeftRel - aw - gap
       : tableRightRel + gap;
-    // keep fully visible in the viewport
-    var minX = -wrapRect.left;
-    var maxX = window.innerWidth - wrapRect.left - aw;
+
+    // Не вылезаем за пределы окна.
+    var minX = -wrapRect.left + 4;
+    var maxX = window.innerWidth - wrapRect.left - aw - 4;
     if (x < minX) x = minX;
     if (x > maxX) x = maxX;
-    // avoid horizontal overlap with the table/cards
-    if (x + aw > tableLeftRel && x < tableRightRel) {
-      if (chosenSide === 'left') x = tableLeftRel - aw - gap;
-      else x = tableRightRel + gap;
-      if (x < minX) x = minX;
-      if (x > maxX) x = maxX;
-    }
-    var maxY = Math.max(0, Math.min(200, targetRect.height - ah));
+
+    // Вертикально — в пределах высоты контента.
+    var maxY = Math.max(0, targetRect.height - ah);
     var y = targetRect.top - wrapRect.top + Math.floor(Math.random() * (maxY + 1));
-    alien.style.left = x + 'px';
-    alien.style.top = y + 'px';
+
+    alien.style.left = Math.round(x) + 'px';
+    alien.style.top = Math.round(y) + 'px';
   }
 
   function bindGame() {
