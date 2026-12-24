@@ -10,6 +10,7 @@
     sortDir: 'asc',
     owner: false,
     localCovers: {},
+    coverCache: {},
     addCover: null,
     edit: null,
     pendingEdit: null
@@ -494,8 +495,51 @@
   function coverSrcFor(cover) {
     if (!cover) return '';
     if (state.localCovers[cover]) return state.localCovers[cover];
+    // Новая обложка, загруженная из этого браузера: пока сайт не обновился, показываем сохранённую копию.
+    var cached = state.coverCache[cover];
     var v = state.data && state.data.coverVersions ? state.data.coverVersions[cover] : '';
+    if (cached && cached.data && (!cached.v || cached.v !== v)) return cached.data;
     return v ? cover + '?v=' + encodeURIComponent(v) : cover;
+  }
+
+  var COVER_CACHE_KEY = 'collection.coverCache';
+
+  function readCoverCache() {
+    try {
+      var raw = localStorage.getItem(COVER_CACHE_KEY);
+      var obj = raw ? JSON.parse(raw) : {};
+      return obj && typeof obj === 'object' ? obj : {};
+    } catch (e) { return {}; }
+  }
+
+  function writeCoverCache() {
+    try { localStorage.setItem(COVER_CACHE_KEY, JSON.stringify(state.coverCache)); } catch (e) { /* место кончилось — не страшно */ }
+  }
+
+  // Убираем из кэша старые записи и записи, которые уже пришли с сайта.
+  function pruneCoverCache() {
+    var cache = readCoverCache();
+    var versions = (state.data && state.data.coverVersions) || {};
+    var now = Date.now();
+    var kept = {};
+    Object.keys(cache).forEach(function (path) {
+      var item = cache[path];
+      if (!item || !item.data) return;
+      if (item.v && versions[path] === item.v) return;
+      if (now - (item.t || 0) > 24 * 60 * 60 * 1000) return;
+      kept[path] = item;
+    });
+    state.coverCache = kept;
+    writeCoverCache();
+  }
+
+  function cacheCover(path, dataUrl, version) {
+    var cache = readCoverCache();
+    cache[path] = { v: version, data: dataUrl, t: Date.now() };
+    var keys = Object.keys(cache);
+    while (keys.length > 8) { delete cache[keys.shift()]; }
+    state.coverCache = cache;
+    writeCoverCache();
   }
 
   // Свободный путь для обложки: не перезаписывает чужие файлы.
@@ -910,7 +954,11 @@
 
       state.data = newData;
       state.edit = null;
-      if (coverB64 && coverRel) state.localCovers[coverRel] = 'data:image/jpeg;base64,' + coverB64;
+      if (coverB64 && coverRel) {
+        var coverDataUrl = 'data:image/jpeg;base64,' + coverB64;
+        state.localCovers[coverRel] = coverDataUrl;
+        cacheCover(coverRel, coverDataUrl, coverStamp);
+      }
       renderUpdated();
       if (state.sheetId === ALL_ID) { renderTabs(); renderView(); }
       else selectSheet(sheet.id);
@@ -1198,6 +1246,7 @@
       .then(function (data) {
         if (!data || !Array.isArray(data.sheets) || !data.sheets.length) throw new Error('Пустой файл data.json');
         state.data = data;
+        pruneCoverCache();
         state.totalRows = data.totalRows || data.sheets.reduce(function (a, s) { return a + s.rows.length; }, 0);
         var fromHash = location.hash.replace('#', '');
         var initial = (fromHash === ALL_ID || data.sheets.some(function (s) { return s.id === fromHash; })) ? fromHash : data.sheets[0].id;
