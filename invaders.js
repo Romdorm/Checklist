@@ -279,7 +279,8 @@
         var hit = null;
         alive.forEach(function (a) {
           var p = alienPos(a);
-          if (pb.x >= p.x && pb.x <= p.x + 8 && pb.y >= p.y && pb.y <= p.y + 8) hit = a;
+          // bullet rect vs alien rect (16x8)
+          if (pb.x + 1 >= p.x && pb.x - 1 <= p.x + 16 && pb.y + 6 >= p.y && pb.y <= p.y + 8) hit = a;
         });
         if (hit) {
           hit.alive = false;
@@ -293,7 +294,7 @@
         if (state.playerBullet && state.ufo) {
           var u = state.ufo;
           var pb2 = state.playerBullet;
-          if (pb2.x >= u.x && pb2.x <= u.x + u.w && pb2.y >= u.y && pb2.y <= u.y + u.h) {
+          if (pb2.x + 1 >= u.x && pb2.x - 1 <= u.x + u.w && pb2.y + 6 >= u.y && pb2.y <= u.y + u.h) {
             var uscore = [50, 100, 150, 300][Math.floor(Math.random() * 4)];
             state.score += uscore;
             state.ufo = null;
@@ -316,7 +317,10 @@
       state.alienBullets = state.alienBullets.filter(function (b) {
         if (b.dead) return false;
         if (hitPlayer) return b.y < H;
-        if (Math.abs(b.x - state.player.x) < 8 && b.y >= state.player.y - 8 && b.y <= state.player.y) {
+        // bullet rect vs player rect
+        var pr = { x: state.player.x - 8, y: state.player.y - 8, w: 16, h: 8 };
+        var br = bulletRect(b);
+        if (br.x < pr.x + pr.w && br.x + br.w > pr.x && br.y < pr.y + pr.h && br.y + br.h > pr.y) {
           hitPlayer = true;
           return false;
         }
