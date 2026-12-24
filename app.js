@@ -9,6 +9,7 @@
     sortCol: 0,
     sortDir: 'asc',
     owner: false,
+    ownerPending: null,
     coverCache: {},
     addCover: null,
     edit: null,
@@ -994,7 +995,11 @@
   }
 
   // Клик по карандашу: владельцу — окно редактирования, остальным — настройки доступа.
-  function onEditClick(sheetId, rowIndex) {
+  async function onEditClick(sheetId, rowIndex) {
+    // Сразу после перезагрузки проверка владельца может ещё идти — ждём её результат.
+    if (!state.owner && state.ownerPending) {
+      try { await state.ownerPending; } catch (err) { /* проверка сама ставит state.owner = false */ }
+    }
     if (!state.owner) {
       openSettings();
       state.pendingEdit = { sheetId: sheetId, rowIndex: rowIndex };
@@ -1260,7 +1265,7 @@
         selectSheet(initial);
         // Тихий вход владельца, если токен уже сохранён в браузере.
         if (storeGet(STORE.gh)) {
-          verifyOwner().then(function () { updateOwnerUi(); updateOwnerStatus(); });
+          state.ownerPending = verifyOwner().then(function () { updateOwnerUi(); updateOwnerStatus(); });
         }
       })
       .catch(function (err) {
