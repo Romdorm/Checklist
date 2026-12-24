@@ -161,9 +161,11 @@
   function cardHtml(sheet, row, query, rowIndex) {
     var title = formatCell(row[0]);
     var href = googleUrl(sheet, row);
-    // Кнопка редактирования видна всегда; без доступа владельца она открывает настройки.
-    var editBtn = '<button class="card-edit" type="button" data-edit="' + rowIndex + '" aria-label="Редактировать запись" title="Редактировать">' +
-      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg></button>';
+    // Кнопка редактирования показывается только при введённом GitHub token.
+    var editBtn = storeGet(STORE.gh)
+      ? '<button class="card-edit" type="button" data-edit="' + rowIndex + '" aria-label="Редактировать запись" title="Редактировать">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg></button>'
+      : '';
     // Обложка лежит последним элементом строки; если её нет — рисуем заглушку.
     var cover = formatCell(row[sheet.columns.length]);
     var coverSrc = state.localCovers[cover] || cover;
