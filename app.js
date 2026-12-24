@@ -1488,18 +1488,22 @@
     var ah = 8 * scale;
     alien.style.width = aw + 'px';
     alien.style.height = ah + 'px';
-    var x = chosenSide === 'left'
-      ? targetRect.left - wrapRect.left - aw - gap
-      : targetRect.right - wrapRect.left + gap;
-    // clamp to wrap/viewport so it stays fully visible
-    if (x < 0) x = 0;
-    if (x + aw > wrapRect.width) x = Math.max(0, wrapRect.width - aw);
-    // if clamping would overlap the table, push outside on the chosen side instead
     var tableLeftRel = targetRect.left - wrapRect.left;
     var tableRightRel = targetRect.right - wrapRect.left;
+    var x = chosenSide === 'left'
+      ? tableLeftRel - aw - gap
+      : tableRightRel + gap;
+    // keep fully visible in the viewport
+    var minX = -wrapRect.left;
+    var maxX = window.innerWidth - wrapRect.left - aw;
+    if (x < minX) x = minX;
+    if (x > maxX) x = maxX;
+    // avoid horizontal overlap with the table/cards
     if (x + aw > tableLeftRel && x < tableRightRel) {
-      if (chosenSide === 'left') x = Math.max(0, tableLeftRel - aw - gap);
-      else x = Math.min(wrapRect.width - aw, tableRightRel + gap);
+      if (chosenSide === 'left') x = tableLeftRel - aw - gap;
+      else x = tableRightRel + gap;
+      if (x < minX) x = minX;
+      if (x > maxX) x = maxX;
     }
     var maxY = Math.max(0, Math.min(200, targetRect.height - ah));
     var y = targetRect.top - wrapRect.top + Math.floor(Math.random() * (maxY + 1));
