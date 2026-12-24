@@ -11,7 +11,8 @@
     owner: false,
     localCovers: {},
     addCover: null,
-    edit: null
+    edit: null,
+    pendingEdit: null
   };
 
   var collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
@@ -160,10 +161,9 @@
   function cardHtml(sheet, row, query, rowIndex) {
     var title = formatCell(row[0]);
     var href = googleUrl(sheet, row);
-    var editBtn = state.owner
-      ? '<button class="card-edit" type="button" data-edit="' + rowIndex + '" aria-label="Редактировать запись" title="Редактировать">' +
-          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg></button>'
-      : '';
+    // Кнопка редактирования видна всегда; без доступа владельца она открывает настройки.
+    var editBtn = '<button class="card-edit" type="button" data-edit="' + rowIndex + '" aria-label="Редактировать запись" title="Редактировать">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg></button>';
     // Обложка лежит последним элементом строки; если её нет — рисуем заглушку.
     var cover = formatCell(row[sheet.columns.length]);
     var coverSrc = state.localCovers[cover] || cover;
@@ -761,7 +761,19 @@
     }
   }
 
+  // Клик по карандашу: владельцу — окно редактирования, остальным — настройки доступа.
+  function onEditClick(sheetId, rowIndex) {
+    if (!state.owner) {
+      openSettings();
+      state.pendingEdit = { sheetId: sheetId, rowIndex: rowIndex };
+      setMsg(el.settingsMsg, 'Чтобы редактировать записи, введите GitHub token владельца и нажмите «Сохранить».');
+      return;
+    }
+    openEdit(sheetId, rowIndex);
+  }
+
   function openSettings() {
+    state.pendingEdit = null;
     el.setKp.value = storeGet(STORE.kp);
     el.setRawg.value = storeGet(STORE.rawg);
     el.setGh.value = storeGet(STORE.gh);
@@ -791,8 +803,11 @@
       setMsg(el.settingsMsg, 'Токен не подошёл: нужен доступ на запись к репозиторию Romdorm/Checklist.');
       return;
     }
+    var pending = state.pendingEdit;
+    state.pendingEdit = null;
     el.settingsDialog.close();
     toast(storeGet(STORE.gh) ? 'Ключи сохранены. Доступ владельца подтверждён.' : 'Ключи сохранены.');
+    if (pending && state.owner) openEdit(pending.sheetId, pending.rowIndex);
   }
 
   function clearSettings() {
@@ -897,9 +912,10 @@
       if (!btn) return;
       e.preventDefault();
       e.stopPropagation();
-      openEdit(state.sheetId, Number(btn.getAttribute('data-edit')));
+      onEditClick(state.sheetId, Number(btn.getAttribute('data-edit')));
     });
     el.addDialog.addEventListener('close', function () { state.edit = null; });
+    el.settingsDialog.addEventListener('close', function () { state.pendingEdit = null; });
     el.settingsBtn.addEventListener('click', openSettings);
     bindDialogClose(el.settingsDialog);
     bindDialogClose(el.addDialog);
