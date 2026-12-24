@@ -9,7 +9,6 @@
     sortCol: 0,
     sortDir: 'asc',
     owner: false,
-    localCovers: {},
     coverCache: {},
     addCover: null,
     edit: null,
@@ -494,7 +493,6 @@
   // Адрес обложки с версией: после замены файла версия меняется, и браузер не берёт старую картинку из кэша.
   function coverSrcFor(cover) {
     if (!cover) return '';
-    if (state.localCovers[cover]) return state.localCovers[cover];
     // Новая обложка, загруженная из этого браузера: пока сайт не обновился, показываем сохранённую копию.
     var cached = state.coverCache[cover];
     var v = state.data && state.data.coverVersions ? state.data.coverVersions[cover] : '';
@@ -956,7 +954,6 @@
       state.edit = null;
       if (coverB64 && coverRel) {
         var coverDataUrl = 'data:image/jpeg;base64,' + coverB64;
-        state.localCovers[coverRel] = coverDataUrl;
         cacheCover(coverRel, coverDataUrl, coverStamp);
       }
       renderUpdated();
