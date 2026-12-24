@@ -80,11 +80,50 @@
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
-  // Экранирует текст и подсвечивает найденные части запроса.
+  // Раскладки клавиатуры: английская и русская (ЙЦУКЕН).
+  var KB_EN = 'qwertyuiop[]asdfghjkl;\'zxcvbnm,.`';
+  var KB_RU = 'йцукенгшщзхъфывапролджэячсмитьбюё';
+
+  // Переводит текст из одной раскладки в другую: «lfhfnjq» → «дартаньян».
+  function convertLayout(value, toRu) {
+    var from = toRu ? KB_EN : KB_RU;
+    var to = toRu ? KB_RU : KB_EN;
+    var out = '';
+    for (var i = 0; i < value.length; i++) {
+      var ch = value.charAt(i).toLowerCase();
+      var idx = from.indexOf(ch);
+      out += idx === -1 ? value.charAt(i) : to.charAt(idx);
+    }
+    return out;
+  }
+
+  // Запрос в исходном виде и в обеих раскладках, без повторов.
+  function queryVariants(query) {
+    var q = String(query || '').trim().toLowerCase();
+    if (!q) return [];
+    var out = [q];
+    var ru = convertLayout(q, true);
+    var en = convertLayout(q, false);
+    if (out.indexOf(ru) === -1) out.push(ru);
+    if (out.indexOf(en) === -1) out.push(en);
+    return out;
+  }
+
+  function matchesQuery(text, variants) {
+    var s = String(text).toLowerCase();
+    for (var i = 0; i < variants.length; i++) {
+      if (s.indexOf(variants[i]) !== -1) return true;
+    }
+    return false;
+  }
+
+  // Экранирует текст и подсвечивает найденные части запроса (с учётом раскладки).
   function highlight(value, query) {
     var text = String(value);
-    if (!query) return esc(text);
-    var re = new RegExp('(' + escapeRegExp(query) + ')', 'gi');
+    var variants = queryVariants(query);
+    if (!variants.length) return esc(text);
+    variants.sort(function (a, b) { return b.length - a.length; });
+    var re = new RegExp('(' + variants.map(escapeRegExp).join('|') + ')', 'gi');
     var parts = text.split(re);
     return parts.map(function (part, i) {
       return i % 2 === 1 ? '<mark>' + esc(part) + '</mark>' : esc(part);
@@ -218,12 +257,12 @@
 
   function filteredRows(sheet) {
     var rows = sheet.rows;
-    var q = state.query.trim().toLowerCase();
-    if (q) {
+    var variants = queryVariants(state.query);
+    if (variants.length) {
       var cols = sheet.columns.length;
       rows = rows.filter(function (row) {
         for (var c = 0; c < cols; c++) {
-          if (String(row[c]).toLowerCase().indexOf(q) !== -1) return true;
+          if (matchesQuery(row[c], variants)) return true;
         }
         return false;
       });
@@ -324,11 +363,11 @@
   // Записи всех листов: поиск и сортировка по названию.
   function filteredEntries() {
     var list = allEntries();
-    var q = state.query.trim().toLowerCase();
-    if (q) {
+    var variants = queryVariants(state.query);
+    if (variants.length) {
       list = list.filter(function (e) {
         for (var c = 0; c < e.sheet.columns.length; c++) {
-          if (String(e.row[c]).toLowerCase().indexOf(q) !== -1) return true;
+          if (matchesQuery(e.row[c], variants)) return true;
         }
         return false;
       });
@@ -772,6 +811,7 @@
   function coverSource(sheet) {
     if (sheet.id === 'films') return 'kp';
     if (sheet.id === 'anime') return 'shikimori';
+    if (sheet.id === 'books') return 'openlibrary';
     if (sheet.id === 'pc' || sheet.id === 'console' || sheet.id === 'mobile') return 'rawg';
     return '';
   }
@@ -820,6 +860,17 @@
         var raw = a.poster.originalUrl || a.poster.mainUrl;
         var sub = [a.score ? '★ ' + a.score : '', kinds[a.kind] || a.kind || ''].filter(Boolean).join(' · ');
         return { title: a.russian || a.name || '—', sub: sub, img: proxied(raw, 220), full: proxied(raw, 640) };
+      });
+    }
+    if (src === 'openlibrary') {
+      var res4 = await fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent(title) + '&limit=8&fields=title,author_name,cover_i,first_publish_year');
+      if (res4.status === 429) throw new Error('Open Library: слишком много запросов. Попробуйте позже.');
+      if (!res4.ok) throw new Error('Open Library: HTTP ' + res4.status);
+      var j4 = await res4.json();
+      return (j4.docs || []).filter(function (b) { return b.cover_i; }).map(function (b) {
+        var raw = 'https://covers.openlibrary.org/b/id/' + b.cover_i + '-L.jpg';
+        var sub = [b.first_publish_year || '', (b.author_name || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ');
+        return { title: b.title || '—', sub: sub, img: proxied(raw, 220), full: proxied(raw, 640) };
       });
     }
     if (src === 'rawg') {
@@ -917,7 +968,7 @@
     }).join('');
     var src = coverSource(sheet);
     el.addCoverBox.hidden = !src;
-    el.addCoverLabel.textContent = src === 'kp' ? 'Обложка (Kinopoisk)' : src === 'shikimori' ? 'Обложка (Shikimori)' : 'Обложка (RAWG)';
+    el.addCoverLabel.textContent = src === 'kp' ? 'Обложка (Kinopoisk)' : src === 'shikimori' ? 'Обложка (Shikimori)' : src === 'openlibrary' ? 'Обложка (Open Library)' : 'Обложка (RAWG)';
     resetCoverPick();
   }
 
