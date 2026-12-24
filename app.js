@@ -10,7 +10,8 @@
     sortDir: 'asc',
     owner: false,
     localCovers: {},
-    addCover: null
+    addCover: null,
+    edit: null
   };
 
   var collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
@@ -43,6 +44,7 @@
     setRawg: document.getElementById('set-rawg'),
     setGh: document.getElementById('set-gh'),
     addDialog: document.getElementById('add-dialog'),
+    addTitle: document.getElementById('add-title'),
     addForm: document.getElementById('add-form'),
     addSheet: document.getElementById('add-sheet'),
     addFields: document.getElementById('add-fields'),
@@ -155,9 +157,13 @@
     return 'https://www.google.com/search?q=' + encodeURIComponent(title + suffix);
   }
 
-  function cardHtml(sheet, row, query) {
+  function cardHtml(sheet, row, query, rowIndex) {
     var title = formatCell(row[0]);
     var href = googleUrl(sheet, row);
+    var editBtn = state.owner
+      ? '<button class="card-edit" type="button" data-edit="' + rowIndex + '" aria-label="Редактировать запись" title="Редактировать">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg></button>'
+      : '';
     // Обложка лежит последним элементом строки; если её нет — рисуем заглушку.
     var cover = formatCell(row[sheet.columns.length]);
     var coverSrc = state.localCovers[cover] || cover;
@@ -174,6 +180,7 @@
       '<div class="card-art"' + artStyle + '>' +
         art +
         (chips ? '<div class="chips">' + chips + '</div>' : '') +
+        editBtn +
       '</div>' +
       '<h2 class="card-title">' + highlight(title, query) + '</h2>' +
       (sub ? '<p class="card-sub">' + sub + '</p>' : '') +
@@ -282,7 +289,7 @@
     if (isTable) {
       el.dataTable.innerHTML = tableHtml(sheet, rows, q);
     } else {
-      el.cards.innerHTML = rows.map(function (row) { return cardHtml(sheet, row, q); }).join('');
+      el.cards.innerHTML = rows.map(function (row) { return cardHtml(sheet, row, q, sheet.rows.indexOf(row)); }).join('');
     }
 
     el.cards.hidden = isTable || rows.length === 0;
@@ -472,6 +479,8 @@
 
   function updateOwnerUi() {
     el.addBtn.hidden = !state.owner;
+    // Кнопки редактирования есть только у владельца — перерисовываем записи.
+    if (state.data && state.sheetId) renderView();
   }
 
   function updateOwnerStatus() {
@@ -639,12 +648,42 @@
 
   function openAdd() {
     if (!state.owner || !state.data) return;
+    state.edit = null;
+    el.addTitle.textContent = 'Новая запись';
+    el.addSubmit.textContent = 'Добавить';
+    el.addSheet.disabled = false;
     el.addSheet.innerHTML = state.data.sheets.map(function (s) {
       return '<option value="' + s.id + '">' + esc(s.name) + '</option>';
     }).join('');
     el.addSheet.value = state.sheetId;
     setMsg(el.addMsg, '');
     renderAddFields();
+    el.addDialog.showModal();
+    var first = el.addFields.querySelector('input');
+    if (first) first.focus();
+  }
+
+  // Редактирование существующей записи в том же окне.
+  function openEdit(sheetId, rowIndex) {
+    if (!state.owner || !state.data) return;
+    var sheet = getSheet(sheetId);
+    var row = sheet.rows[rowIndex];
+    if (!row) return;
+    state.edit = { sheetId: sheet.id, rowIndex: rowIndex };
+    el.addTitle.textContent = 'Редактирование записи';
+    el.addSubmit.textContent = 'Сохранить';
+    el.addSheet.innerHTML = '<option value="' + sheet.id + '">' + esc(sheet.name) + '</option>';
+    el.addSheet.value = sheet.id;
+    el.addSheet.disabled = true;
+    setMsg(el.addMsg, '');
+    renderAddFields();
+    var inputs = el.addFields.querySelectorAll('input[data-col]');
+    for (var i = 0; i < inputs.length; i++) inputs[i].value = row[i] == null ? '' : String(row[i]);
+    if (!el.addCoverBox.hidden) {
+      el.addCoverStatus.textContent = row[sheet.columns.length]
+        ? 'Текущая обложка сохранена. Нажмите «Найти обложку», чтобы заменить её.'
+        : 'Обложки пока нет. Нажмите «Найти обложку», чтобы добавить её.';
+    }
     el.addDialog.showModal();
     var first = el.addFields.querySelector('input');
     if (first) first.focus();
@@ -659,7 +698,12 @@
     var values = [];
     for (var i = 0; i < inputs.length; i++) values[i] = inputs[i].value.trim();
     if (!values[0]) { setMsg(el.addMsg, 'Введите название.'); inputs[0].focus(); return; }
-    var dup = sheet.rows.some(function (r) { return String(r[0]).trim().toLowerCase() === values[0].toLowerCase(); });
+    var edit = state.edit;
+    var oldRow = edit ? sheet.rows[edit.rowIndex] : null;
+    var dup = sheet.rows.some(function (r, ri) {
+      if (edit && ri === edit.rowIndex) return false;
+      return String(r[0]).trim().toLowerCase() === values[0].toLowerCase();
+    });
     if (dup) { setMsg(el.addMsg, 'Запись с таким названием уже есть на листе «' + sheet.name + '».'); return; }
     var row = sheet.columns.map(function (_, c) { return values[c] == null ? '' : values[c]; });
     if (sheet.id === 'films' && row[1] !== '') {
@@ -673,6 +717,8 @@
     try {
       var newData = JSON.parse(JSON.stringify(state.data));
       var ns = newData.sheets.find(function (s) { return s.id === sheet.id; });
+      var coverIdx = sheet.columns.length;
+      var oldCover = oldRow ? formatCell(oldRow[coverIdx]) : '';
       var coverRel = '';
       var coverB64 = '';
       var coverNote = '';
@@ -681,24 +727,29 @@
           coverB64 = await downloadCover(state.addCover);
           coverRel = coverPathFor(sheet.id, row[0], newData);
           await putCoverFile(coverRel, coverB64, 'Обложка: ' + row[0]);
-          row[sheet.columns.length] = coverRel;
+          row[coverIdx] = coverRel;
         } catch (err) {
           coverRel = '';
           coverB64 = '';
           coverNote = ' Обложку загрузить не удалось: ' + (err.message || 'ошибка') + '.';
+          if (oldCover) row[coverIdx] = oldCover;
         }
+      } else if (oldCover) {
+        row[coverIdx] = oldCover;
       }
-      ns.rows.push(row);
+      if (edit && ns.rows[edit.rowIndex]) ns.rows[edit.rowIndex] = row;
+      else ns.rows.push(row);
       newData.totalRows = newData.sheets.reduce(function (a, s) { return a + s.rows.length; }, 0);
       newData.updated = todayIso();
-      await commitDataJson(newData, 'Добавлена запись: ' + row[0] + ' (' + sheet.name + ')');
+      await commitDataJson(newData, (edit ? 'Изменена запись: ' : 'Добавлена запись: ') + row[0] + ' (' + sheet.name + ')');
 
       state.data = newData;
+      state.edit = null;
       if (coverB64 && coverRel) state.localCovers[coverRel] = 'data:image/jpeg;base64,' + coverB64;
       renderUpdated();
       selectSheet(sheet.id);
       el.addDialog.close();
-      toast('Запись добавлена.' + coverNote + ' Сайт обновится в течение 1–2 минут.');
+      toast((edit ? 'Запись сохранена.' : 'Запись добавлена.') + coverNote + ' Сайт обновится в течение 1–2 минут.');
     } catch (err) {
       var msg = err && err.status === 409
         ? 'Файл data.json только что изменился. Обновите страницу и повторите.'
@@ -841,6 +892,14 @@
     });
 
     el.addBtn.addEventListener('click', openAdd);
+    el.cards.addEventListener('click', function (e) {
+      var btn = e.target.closest('.card-edit');
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openEdit(state.sheetId, Number(btn.getAttribute('data-edit')));
+    });
+    el.addDialog.addEventListener('close', function () { state.edit = null; });
     el.settingsBtn.addEventListener('click', openSettings);
     bindDialogClose(el.settingsDialog);
     bindDialogClose(el.addDialog);
