@@ -912,12 +912,27 @@
         return String(oldRow[c] == null ? '' : oldRow[c]).trim() !== String(row[c] == null ? '' : row[c]).trim();
       });
       var dataChanged = !edit || rowChanged || String(oldRow[coverIdx] == null ? '' : oldRow[coverIdx]) !== String(row[coverIdx] == null ? '' : row[coverIdx]);
+      // Редактируемую запись ищем в свежих данных по прежнему названию.
+      var editTitle = (edit && oldRow) ? formatCell(oldRow[0]) : '';
       var applyRow = function (baseData) {
         var nd = JSON.parse(JSON.stringify(baseData));
         var ns = nd.sheets.find(function (s) { return s.id === sheet.id; });
         if (!ns) throw new Error('Лист «' + sheet.name + '» не найден в data.json.');
-        if (edit && ns.rows[edit.rowIndex]) ns.rows[edit.rowIndex] = row;
-        else ns.rows.push(row);
+        if (edit) {
+          var key = editTitle.trim().toLowerCase();
+          var idx = -1;
+          for (var ri = 0; ri < ns.rows.length; ri++) {
+            if (String(ns.rows[ri][0]).trim().toLowerCase() === key) { idx = ri; break; }
+          }
+          if (idx < 0) throw new Error('Запись «' + editTitle + '» не найдена в data.json. Возможно, её удалили.');
+          ns.rows[idx] = row;
+        } else {
+          var dupFresh = ns.rows.some(function (r) {
+            return String(r[0]).trim().toLowerCase() === String(row[0]).trim().toLowerCase();
+          });
+          if (dupFresh) throw new Error('Запись с таким названием уже есть на листе «' + sheet.name + '».');
+          ns.rows.push(row);
+        }
         nd.totalRows = nd.sheets.reduce(function (a, s) { return a + s.rows.length; }, 0);
         nd.updated = todayIso();
         return nd;
@@ -925,9 +940,10 @@
       var commitMsg = (edit ? 'Изменена запись: ' : 'Добавлена запись: ') + row[0] + ' (' + sheet.name + ')';
       var newData = state.data;
       if (dataChanged) {
-        // При конфликте (409) берём свежий data.json с GitHub и повторяем без перезагрузки страницы.
+        // Всегда берём свежий data.json с GitHub, чтобы не потерять чужие изменения.
+        // При конфликте (409) берём его ещё раз и повторяем.
         for (var attempt = 1; ; attempt++) {
-          var base = attempt === 1 ? state.data : (await fetchRemoteData()).data;
+          var base = (await fetchRemoteData()).data;
           newData = applyRow(base);
           try {
             await commitDataJson(newData, commitMsg);
