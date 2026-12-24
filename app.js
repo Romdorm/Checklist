@@ -186,7 +186,7 @@
       : '';
     // Обложка лежит последним элементом строки; если её нет — рисуем заглушку.
     var cover = formatCell(row[sheet.columns.length]);
-    var coverSrc = state.localCovers[cover] || cover;
+    var coverSrc = coverSrcFor(cover);
     var art = cover
       ? '<img class="cover" src="' + esc(coverSrc) + '" alt="" loading="lazy" decoding="async">'
       : (function () {
@@ -296,7 +296,7 @@
     var body = rows.map(function (row) {
       var title = formatCell(row[0]);
       var cover = formatCell(row[coverIdx]);
-      var coverSrc = state.localCovers[cover] || cover;
+      var coverSrc = coverSrcFor(cover);
       var pic = cover
         ? '<img src="' + esc(coverSrc) + '" alt="" loading="lazy" decoding="async">'
         : '<span class="mono" aria-hidden="true">' + esc(monogram(title)) + '</span>';
@@ -351,7 +351,7 @@
       var sheet = e.sheet, row = e.row;
       var title = formatCell(row[0]);
       var cover = formatCell(row[sheet.columns.length]);
-      var coverSrc = state.localCovers[cover] || cover;
+      var coverSrc = coverSrcFor(cover);
       var pic = cover
         ? '<img src="' + esc(coverSrc) + '" alt="" loading="lazy" decoding="async">'
         : '<span class="mono" aria-hidden="true">' + esc(monogram(title)) + '</span>';
@@ -490,6 +490,14 @@
     return s.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'cover';
   }
 
+  // Адрес обложки с версией: после замены файла версия меняется, и браузер не берёт старую картинку из кэша.
+  function coverSrcFor(cover) {
+    if (!cover) return '';
+    if (state.localCovers[cover]) return state.localCovers[cover];
+    var v = state.data && state.data.coverVersions ? state.data.coverVersions[cover] : '';
+    return v ? cover + '?v=' + encodeURIComponent(v) : cover;
+  }
+
   // Свободный путь для обложки: не перезаписывает чужие файлы.
   function coverPathFor(sheetId, title, data) {
     var used = {};
@@ -528,6 +536,14 @@
     L.push('{');
     L.push('  "updated": ' + JSON.stringify(d.updated) + ',');
     L.push('  "totalRows": ' + d.totalRows + ',');
+    if (d.coverVersions && Object.keys(d.coverVersions).length) {
+      var cvKeys = Object.keys(d.coverVersions);
+      L.push('  "coverVersions": {');
+      cvKeys.forEach(function (k, ki) {
+        L.push('    ' + JSON.stringify(k) + ': ' + JSON.stringify(d.coverVersions[k]) + (ki < cvKeys.length - 1 ? ',' : ''));
+      });
+      L.push('  },');
+    }
     L.push('  "sheets": [');
     d.sheets.forEach(function (s, si) {
       L.push('    {');
@@ -861,6 +877,8 @@
       } else if (oldCover) {
         row[coverIdx] = oldCover;
       }
+      // Новая версия обложки: по ней браузеры других устройств загрузят новый файл, а не старый из кэша.
+      var coverStamp = (coverB64 && coverRel) ? String(Date.now()) : '';
       var applyRow = function (baseData) {
         var nd = JSON.parse(JSON.stringify(baseData));
         var ns = nd.sheets.find(function (s) { return s.id === sheet.id; });
@@ -869,6 +887,10 @@
         else ns.rows.push(row);
         nd.totalRows = nd.sheets.reduce(function (a, s) { return a + s.rows.length; }, 0);
         nd.updated = todayIso();
+        if (coverStamp) {
+          nd.coverVersions = nd.coverVersions || {};
+          nd.coverVersions[coverRel] = coverStamp;
+        }
         return nd;
       };
       var commitMsg = (edit ? 'Изменена запись: ' : 'Добавлена запись: ') + row[0] + ' (' + sheet.name + ')';
