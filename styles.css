@@ -38,8 +38,8 @@ button, input, select { font: inherit; color: inherit; }
 /* Полоска загрузки вверху экрана, пока данные уходят на GitHub */
 .upload-bar { position: fixed; top: 0; left: 0; right: 0; height: 5px; z-index: 200; overflow: hidden; pointer-events: none; background: rgba(52, 242, 232, .22); box-shadow: 0 0 14px rgba(52, 242, 232, .45); }
 .upload-bar[hidden] { display: none; }
-.upload-bar::before { content: ""; position: absolute; top: 0; bottom: 0; left: -45%; width: 45%; background: linear-gradient(90deg, transparent, var(--cyan) 35%, #a9fff9 50%, var(--cyan) 65%, transparent); animation: upload-slide 1s linear infinite; }
-@keyframes upload-slide { from { left: -45%; } to { left: 100%; } }
+.upload-bar::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; background: linear-gradient(90deg, transparent, var(--cyan) 35%, #a9fff9 50%, var(--cyan) 65%, transparent); animation: upload-slide 1s linear infinite; }
+@keyframes upload-slide { from { left: 0; } to { left: 100%; } }
 
 /* Фон: мягкие пятна света */
 .backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: radial-gradient(120% 90% at 50% 115%, #0b2233 0%, #05080d 62%); }
