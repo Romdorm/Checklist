@@ -206,7 +206,7 @@ mark { background: rgba(52, 242, 232, .28); color: inherit; border-radius: 3px; 
 .play-btn svg { fill: currentColor; stroke: none; }
 .game-body { align-items: stretch; }
 .game-shell { display: flex; justify-content: center; padding: 10px; border-radius: var(--r-m); border: 1px solid var(--line); background: radial-gradient(90% 80% at 50% 0%, #12222f, #05080e); }
-.game-shell canvas { display: block; width: auto; height: min(58vh, 512px); max-width: 100%; aspect-ratio: 224 / 256; border-radius: 8px; image-rendering: pixelated; background: #05080e; box-shadow: 0 0 0 1px rgba(52, 242, 232, .18), 0 0 26px rgba(52, 242, 232, .12); }
+.game-shell canvas { display: block; width: auto; height: min(58vh, 1024px); max-width: 100%; aspect-ratio: 224 / 256; border-radius: 8px; image-rendering: pixelated; background: #05080e; box-shadow: 0 0 0 1px rgba(52, 242, 232, .18), 0 0 26px rgba(52, 242, 232, .12); }
 .game-controls { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .game-pad { display: flex; gap: 8px; }
 .game-pad .btn { min-width: 46px; touch-action: none; user-select: none; -webkit-user-select: none; }

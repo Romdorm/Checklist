@@ -6,6 +6,7 @@
 
   var W = 224;
   var H = 256;
+  var SCALE = 4;
 
   // --- Звуки через Web Audio ---
   function Sound() {
@@ -55,8 +56,8 @@
   };
 
   function create(canvas) {
-    canvas.width = W;
-    canvas.height = H;
+    canvas.width = W * SCALE;
+    canvas.height = H * SCALE;
     var ctx = canvas.getContext('2d');
     var snd = new Sound();
 
@@ -386,6 +387,7 @@
     }
 
     function render() {
+      ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
       // background
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, W, H);
