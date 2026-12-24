@@ -815,7 +815,7 @@
       if (!res3.ok) throw new Error('Shikimori API: HTTP ' + res3.status);
       var j3 = await res3.json();
       if (j3.errors && j3.errors.length) throw new Error('Shikimori API: ' + (j3.errors[0].message || 'ошибка запроса'));
-      var kinds = { tv: 'сериал', movie: 'фильм', ova: 'OVA', ona: 'ONA', special: 'спешл' };
+      var kinds = { tv: 'сериал', movie: 'фильм', ova: 'OVA', ona: 'ONA', special: 'спешл', tv_special: 'спешл', music: 'клип', cm: 'реклама', pv: 'трейлер' };
       return ((j3.data && j3.data.animes) || []).filter(function (a) { return a.poster && (a.poster.originalUrl || a.poster.mainUrl); }).map(function (a) {
         var raw = a.poster.originalUrl || a.poster.mainUrl;
         var sub = [a.score ? '★ ' + a.score : '', kinds[a.kind] || a.kind || ''].filter(Boolean).join(' · ');
