@@ -45,6 +45,9 @@
     setKp: document.getElementById('set-kp'),
     setRawg: document.getElementById('set-rawg'),
     setGh: document.getElementById('set-gh'),
+    settingsFile: document.getElementById('settings-file'),
+    settingsFileBtn: document.getElementById('settings-file-btn'),
+    settingsFileName: document.getElementById('settings-file-name'),
     addDialog: document.getElementById('add-dialog'),
     addTitle: document.getElementById('add-title'),
     addForm: document.getElementById('add-form'),
@@ -1201,9 +1204,78 @@
     el.setKp.value = storeGet(STORE.kp);
     el.setRawg.value = storeGet(STORE.rawg);
     el.setGh.value = storeGet(STORE.gh);
+    resetSettingsFile();
     setMsg(el.settingsMsg, '');
     updateOwnerStatus();
     el.settingsDialog.showModal();
+  }
+
+  var SETTINGS_FILE_HINT = 'JSON или строки KP=…, RAWG=…, GH=…';
+
+  function resetSettingsFile() {
+    el.settingsFile.value = '';
+    el.settingsFileName.textContent = SETTINGS_FILE_HINT;
+  }
+
+  // Ключи из одного файла: JSON {"kp":"…","rawg":"…","gh":"…"} или строки KP=…, RAWG=…, GH=…
+  function parseKeysFromText(text) {
+    var out = { kp: '', rawg: '', gh: '' };
+    var t = String(text || '').replace(/^\uFEFF/, '').trim();
+    if (!t) return out;
+    function put(label, value) {
+      var l = String(label || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      var v = String(value == null ? '' : value).trim().replace(/^["']|[ "']+$/g, '');
+      if (!l || !v) return;
+      if (l === 'kp' || l.indexOf('kinopoisk') !== -1) out.kp = v;
+      else if (l.indexOf('rawg') !== -1) out.rawg = v;
+      else if (l === 'gh' || l.indexOf('github') !== -1 || l.indexOf('token') !== -1) out.gh = v;
+    }
+    if (t.charAt(0) === '{' || t.charAt(0) === '[') {
+      try {
+        var obj = JSON.parse(t);
+        if (Array.isArray(obj)) obj = obj[0] || {};
+        Object.keys(obj || {}).forEach(function (k) { put(k, obj[k]); });
+        return out;
+      } catch (e) { /* не JSON — читаем как строки */ }
+    }
+    t.split(/\r?\n/).forEach(function (line) {
+      var s = line.trim();
+      if (!s || s.charAt(0) === '#' || s.indexOf('//') === 0) return;
+      var m = s.match(/^([^=:]+?)\s*[=:]\s*(.+)$/);
+      if (m) put(m[1], m[2]);
+    });
+    return out;
+  }
+
+  function onSettingsFile(e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (file.size > 100000) {
+      resetSettingsFile();
+      setMsg(el.settingsMsg, 'Файл слишком большой. Нужен файл с ключами до 100 КБ.');
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var keys = parseKeysFromText(String(reader.result || ''));
+      var count = 0;
+      if (keys.kp) { el.setKp.value = keys.kp; count++; }
+      if (keys.rawg) { el.setRawg.value = keys.rawg; count++; }
+      if (keys.gh) { el.setGh.value = keys.gh; count++; }
+      resetSettingsFile();
+      if (!count) {
+        setMsg(el.settingsMsg, 'В файле не найдены ключи. Нужны строки KP=…, RAWG=…, GH=… или JSON с полями kp, rawg, gh.');
+        return;
+      }
+      el.settingsFileName.textContent = 'Ключей из файла: ' + count;
+      setMsg(el.settingsMsg, '');
+      el.settingsForm.requestSubmit();
+    };
+    reader.onerror = function () {
+      resetSettingsFile();
+      setMsg(el.settingsMsg, 'Не удалось прочитать файл.');
+    };
+    reader.readAsText(file);
   }
 
   async function saveSettings(e) {
@@ -1424,6 +1496,8 @@
     bindDialogClose(el.addDialog);
     el.settingsForm.addEventListener('submit', saveSettings);
     el.settingsClear.addEventListener('click', clearSettings);
+    el.settingsFileBtn.addEventListener('click', function () { el.settingsFile.click(); });
+    el.settingsFile.addEventListener('change', onSettingsFile);
     el.addSheet.addEventListener('change', renderAddFields);
     el.findCover.addEventListener('click', onFindCover);
     el.addForm.addEventListener('submit', submitAdd);
