@@ -56,7 +56,9 @@
     findCover: document.getElementById('find-cover'),
     addMsg: document.getElementById('add-msg'),
     addSubmit: document.getElementById('add-submit'),
-    toast: document.getElementById('toast')
+    toast: document.getElementById('toast'),
+    coverPreview: document.getElementById('cover-preview'),
+    coverPreviewImg: document.getElementById('cover-preview-img')
   };
 
   function esc(value) {
@@ -934,6 +936,46 @@
     toast('Ключи удалены из браузера.');
   }
 
+  // ---------- Просмотр обложки целиком при наведении ----------
+
+  var previewTimer = null;
+  var previewTarget = null;
+
+  function hideCoverPreview() {
+    clearTimeout(previewTimer);
+    previewTimer = null;
+    previewTarget = null;
+    el.coverPreview.hidden = true;
+  }
+
+  function showCoverPreview(img) {
+    var src = img.currentSrc || img.src;
+    if (!src) return;
+    var maxW = Math.min(340, window.innerWidth * 0.8);
+    var maxH = Math.min(window.innerHeight * 0.78, 640);
+    var nw = img.naturalWidth || 500;
+    var nh = img.naturalHeight || 750;
+    var scale = Math.min(maxW / nw, maxH / nh);
+    var w = Math.round(nw * scale);
+    var h = Math.round(nh * scale);
+    el.coverPreviewImg.src = src;
+    el.coverPreviewImg.style.width = w + 'px';
+    el.coverPreviewImg.style.height = h + 'px';
+    el.coverPreview.hidden = false;
+    var art = img.closest('.card-art') || img.closest('.t-art') || img;
+    var r = art.getBoundingClientRect();
+    var pw = w + 12;
+    var ph = h + 12;
+    var gap = 14;
+    var left = r.right + gap;
+    if (left + pw > window.innerWidth - 8) left = r.left - gap - pw;
+    if (left < 8) left = Math.max(8, (window.innerWidth - pw) / 2);
+    var top = r.top + (r.height - ph) / 2;
+    top = Math.max(8, Math.min(top, window.innerHeight - ph - 8));
+    el.coverPreview.style.left = Math.round(left) + 'px';
+    el.coverPreview.style.top = Math.round(top) + 'px';
+  }
+
   function bindDialogClose(dialog) {
     dialog.addEventListener('click', function (e) {
       var closer = e.target.closest('[data-close]');
@@ -1022,7 +1064,27 @@
 
     window.addEventListener('scroll', function () {
       el.top.classList.toggle('scrolled', window.scrollY > 8);
+      hideCoverPreview();
     }, { passive: true });
+    window.addEventListener('resize', hideCoverPreview);
+
+    // Наведение на обложку: через секунду показываем картинку целиком.
+    document.addEventListener('mouseover', function (e) {
+      var art = e.target.closest ? e.target.closest('.card-art, .t-art') : null;
+      var img = art ? art.querySelector('.cover, img') : null;
+      if (!img || !img.getAttribute('src') || art === previewTarget) return;
+      clearTimeout(previewTimer);
+      previewTarget = art;
+      previewTimer = setTimeout(function () {
+        if (previewTarget === art && art.isConnected) showCoverPreview(img);
+      }, 1000);
+    });
+    document.addEventListener('mouseout', function (e) {
+      var art = e.target.closest ? e.target.closest('.card-art, .t-art') : null;
+      if (!art || art !== previewTarget) return;
+      if (e.relatedTarget && art.contains(e.relatedTarget)) return;
+      hideCoverPreview();
+    });
 
     window.addEventListener('hashchange', function () {
       var id = location.hash.replace('#', '');
