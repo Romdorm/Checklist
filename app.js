@@ -854,7 +854,7 @@
 
     el.addSubmit.disabled = true;
     el.addSubmit.textContent = 'Сохранение…';
-    el.uploadBar.hidden = false;
+    showUploadBar();
     try {
       var coverIdx = sheet.columns.length;
       var oldCover = oldRow ? formatCell(oldRow[coverIdx]) : '';
@@ -922,10 +922,22 @@
         : ((err && err.message) || 'Не удалось сохранить запись.');
       setMsg(el.addMsg, msg);
     } finally {
-      el.uploadBar.hidden = true;
+      hideUploadBar();
       el.addSubmit.disabled = false;
       el.addSubmit.textContent = edit ? 'Сохранить' : 'Добавить';
     }
+  }
+
+  // Полоска загрузки: пока открыто окно (dialog), она должна лежать внутри него — иначе её перекрывает подложка окна.
+  function showUploadBar() {
+    var host = document.querySelector('dialog[open]') || document.body;
+    if (el.uploadBar.parentNode !== host) host.appendChild(el.uploadBar);
+    el.uploadBar.hidden = false;
+  }
+
+  function hideUploadBar() {
+    el.uploadBar.hidden = true;
+    if (el.uploadBar.parentNode !== document.body) document.body.insertBefore(el.uploadBar, document.body.firstChild);
   }
 
   // Клик по карандашу: владельцу — окно редактирования, остальным — настройки доступа.
