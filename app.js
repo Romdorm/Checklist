@@ -58,7 +58,8 @@
     addSubmit: document.getElementById('add-submit'),
     toast: document.getElementById('toast'),
     coverPreview: document.getElementById('cover-preview'),
-    coverPreviewImg: document.getElementById('cover-preview-img')
+    coverPreviewImg: document.getElementById('cover-preview-img'),
+    uploadBar: document.getElementById('upload-bar')
   };
 
   function esc(value) {
@@ -837,6 +838,7 @@
 
     el.addSubmit.disabled = true;
     el.addSubmit.textContent = 'Сохранение…';
+    el.uploadBar.hidden = false;
     try {
       var coverIdx = sheet.columns.length;
       var oldCover = oldRow ? formatCell(oldRow[coverIdx]) : '';
@@ -846,7 +848,8 @@
       if (state.addCover) {
         try {
           coverB64 = await downloadCover(state.addCover);
-          coverRel = coverPathFor(sheet.id, row[0], newData);
+          // При замене обложки перезаписываем старый файл, а не создаём новый.
+          coverRel = (edit && oldCover) ? oldCover : coverPathFor(sheet.id, row[0], state.data);
           await putCoverFile(coverRel, coverB64, 'Обложка: ' + row[0]);
           row[coverIdx] = coverRel;
         } catch (err) {
@@ -897,8 +900,9 @@
         : ((err && err.message) || 'Не удалось сохранить запись.');
       setMsg(el.addMsg, msg);
     } finally {
+      el.uploadBar.hidden = true;
       el.addSubmit.disabled = false;
-      el.addSubmit.textContent = 'Добавить';
+      el.addSubmit.textContent = edit ? 'Сохранить' : 'Добавить';
     }
   }
 
