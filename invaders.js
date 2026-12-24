@@ -69,7 +69,7 @@
       hi: (function () { try { return Number(localStorage.getItem('si.hi') || 0); } catch (e) { return 0; } })(),
       lives: 3,
       wave: 1,
-      player: { x: W / 2, y: H - 20, w: 12, h: 8, speed: 2.2 },
+      player: { x: W / 2, y: H - 8, w: 16, h: 8, speed: 2.2 },
       playerBullet: null,
       aliens: [],
       alienDir: 1,
@@ -99,8 +99,8 @@
         }
       }
       state.aliens = arr;
-      state.alienX = 20;
-      state.alienY = 40;
+      state.alienX = 16;
+      state.alienY = 32;
       state.alienDir = 1;
       state.alienFrame = 0;
       state.alienStepInterval = Math.max(120, 900 - (wave - 1) * 120);
@@ -111,24 +111,21 @@
 
     function makeShields() {
       var shields = [];
-      var positions = [24, 72, 120, 168];
+      var positions = [16, 64, 112, 160];
       for (var i = 0; i < positions.length; i++) {
         var sx = positions[i];
-        var sy = H - 56;
-        // bunker: 22x14, pixel grid 2x2
+        var sy = H - 40;
         var grid = [];
-        for (var y = 0; y < 7; y++) {
-          var row = [];
-          for (var x = 0; x < 11; x++) {
-            // classic bunker shape: notch at bottom middle
-            var solid = true;
-            if (y >= 5 && x >= 4 && x <= 6) solid = false;
-            if (y === 6 && (x < 3 || x > 7)) solid = false;
-            row.push(solid);
+        for (var y = 0; y < 16; y++) { var row = []; for (var x = 0; x < 22; x++) row.push(false); grid.push(row); }
+        for (var r = 0; r < 22; r++) {
+          var b0 = ROM_SHIELD[r*2];
+          var b1 = ROM_SHIELD[r*2+1];
+          var word = b0 | (b1 << 8);
+          for (var c = 0; c < 16; c++) {
+            if ((word >> c) & 1) grid[15 - c][r] = true;
           }
-          grid.push(row);
         }
-        shields.push({ x: sx, y: sy, grid: grid, pw: 2, ph: 2 });
+        shields.push({ x: sx, y: sy, grid: grid, pw: 1, ph: 1 });
       }
       state.shields = shields;
     }
@@ -157,7 +154,7 @@
       if (state.mode !== 'playing') return;
       if (state.playerBullet) return;
       if (state.fireCooldown > 0) return;
-      state.playerBullet = { x: state.player.x, y: state.player.y - 6, vy: -4 };
+      state.playerBullet = { x: state.player.x, y: state.player.y - 8, vy: -4 };
       state.fireCooldown = 12;
       snd.beep(880, 0.05, 'square', 0.06);
     }
@@ -169,7 +166,7 @@
       return state.aliens.filter(function (a) { return a.alive; });
     }
     function alienPos(a) {
-      return { x: state.alienX + a.c * 12, y: state.alienY + a.r * 10 };
+      return { x: state.alienX + a.c * 16, y: state.alienY + a.r * 16 };
     }
 
     function update(dt) {
@@ -179,7 +176,7 @@
         if (state.alienStepTimer <= 0) {
           state.alienStepTimer = 1000;
           state.alienX += 4;
-          if (state.alienX > 40) { state.alienX = 20; state.alienY += 2; if (state.alienY > 80) state.alienY = 40; }
+          if (state.alienX > 48) { state.alienX = 16; state.alienY += 2; if (state.alienY > 80) state.alienY = 32; }
           snd.march(0);
         }
         state.ufoTimer -= dt;
@@ -223,14 +220,14 @@
         alive.forEach(function (a) {
           var p = alienPos(a);
           minX = Math.min(minX, p.x);
-          maxX = Math.max(maxX, p.x + 8);
+          maxX = Math.max(maxX, p.x + 16);
         });
         var nextX = state.alienX + state.alienDir * 4;
-        if ((state.alienDir > 0 && maxX + 4 > W - 8) || (state.alienDir < 0 && minX - 4 < 8)) {
+        if ((state.alienDir > 0 && maxX + 4 > W - 16) || (state.alienDir < 0 && minX - 4 < 16)) {
           state.alienDir *= -1;
           state.alienY += 8;
           // if reached bottom -> game over
-          if (state.alienY + baseAlienRows * 10 > H - 40) {
+          if (state.alienY + baseAlienRows * 16 > H - 40) {
             state.mode = 'gameover';
             snd.noise(0.4, 0.2);
             return;
@@ -267,13 +264,13 @@
       // UFO
       state.ufoTimer -= dt;
       if (!state.ufo && state.ufoTimer <= 0) {
-        state.ufo = { x: -16, y: 16, dir: 1, w: 16, h: 8 };
+        state.ufo = { x: -24, y: 16, dir: 1, w: 24, h: 8 };
         state.ufoTimer = 15000 + Math.random() * 10000;
         snd.beep(200, 0.1, 'sawtooth', 0.05);
       }
       if (state.ufo) {
         state.ufo.x += 1.2;
-        if (state.ufo.x > W + 16) state.ufo = null;
+        if (state.ufo.x > W + 24) state.ufo = null;
       }
 
       // collisions: player bullet vs aliens
@@ -319,7 +316,7 @@
       state.alienBullets = state.alienBullets.filter(function (b) {
         if (b.dead) return false;
         if (hitPlayer) return b.y < H;
-        if (Math.abs(b.x - state.player.x) < 6 && b.y >= state.player.y - 4 && b.y <= state.player.y + 4) {
+        if (Math.abs(b.x - state.player.x) < 8 && b.y >= state.player.y - 8 && b.y <= state.player.y) {
           hitPlayer = true;
           return false;
         }
@@ -410,25 +407,36 @@
       // ufo
       if (state.ufo) {
         var u = state.ufo;
-        ctx.fillStyle = '#f00';
-        // saucer shape
-        ctx.fillRect(u.x + 4, u.y, 8, 2);
-        ctx.fillRect(u.x, u.y + 2, 16, 4);
-        ctx.fillRect(u.x + 2, u.y + 6, 12, 2);
         ctx.fillStyle = '#fff';
-        ctx.fillRect(u.x + 5, u.y + 3, 2, 2);
-        ctx.fillRect(u.x + 9, u.y + 3, 2, 2);
+        // saucer 24x8
+        var saucer = [
+          '..............', // placeholder not used
+        ];
+        ctx.fillStyle = '#f00';
+        var rows = [
+          '------------------------',
+          '---------XXXXXX--------',
+          '-------XXXXXXXXXX------',
+          '------XXXXXXXXXXXX-----',
+          '-----XX-XX-XX-XX-XX----',
+          '----XXXXXXXXXXXXXXXX---',
+          '------XXX--XX--XXX-----',
+          '-------X--------X------'
+        ].map(function(s){return s.replace(/-/g,'.');});
+        // ensure 24 wide
+        for (var r = 0; r < rows.length; r++) {
+          var line = rows[r];
+          for (var c = 0; c < line.length; c++) {
+            if (line.charAt(c) === 'X') ctx.fillRect(u.x + c, u.y + r, 1, 1);
+          }
+        }
       }
 
       // player
       if (state.mode === 'playing' || state.mode === 'attract') {
         ctx.fillStyle = '#0f0';
         var pl = state.player;
-        // classic player ship (12x8)
-        ctx.fillRect(pl.x - 6, pl.y, 12, 2);
-        ctx.fillRect(pl.x - 4, pl.y - 2, 8, 2);
-        ctx.fillRect(pl.x - 2, pl.y - 4, 4, 2);
-        ctx.fillRect(pl.x - 1, pl.y - 6, 2, 2);
+        drawRomSprite(ROM_PLAYER, pl.x - 8, pl.y - 8);
       }
 
       // bullets
@@ -483,31 +491,41 @@
       }
     }
 
-    var ALIEN_SPRITES = {
-      0: [ // top row (squid)
-        ['..XXXX..', '.XXXXXX.', 'XX.XX.XX', 'XXXXXXXX', '.XX..XX.', '..XXXX..', '.X....X.', 'X......X'],
-        ['..XXXX..', '.XXXXXX.', 'XX.XX.XX', 'XXXXXXXX', '.XX..XX.', '..XXXX..', 'X.X..X.X', '.X....X.']
+    // ROM sprites (memory orientation: 8 wide x 16 tall). Drawn rotated 90 CCW -> 16 wide x 8 tall.
+    var ROM_ALIEN = {
+      0: [ // top type, frame 0
+        [0x00,0x00,0x39,0x79,0x7A,0x6E,0xEC,0xFA,0xFA,0xEC,0x6E,0x7A,0x79,0x39,0x00,0x00],
+        [0x00,0x00,0x38,0x7A,0x7F,0x6D,0xEC,0xFA,0xFA,0xEC,0x6D,0x7F,0x7A,0x38,0x00,0x00]
       ],
-      1: [ // middle rows (crab)
-        ['...XX...', '..XXXX..', '.XXXXXX.', 'XX.XX.XX', 'XXXXXXXX', '.X.XX.X.', 'X......X', '.X....X.'],
-        ['...XX...', '..XXXX..', '.XXXXXX.', 'XX.XX.XX', 'XXXXXXXX', '.X.XX.X.', '.X....X.', 'X......X']
+      1: [ // middle type, frame 0
+        [0x00,0x00,0x00,0x78,0x1D,0xBE,0x6C,0x3C,0x3C,0x3C,0x6C,0xBE,0x1D,0x78,0x00,0x00],
+        [0x00,0x00,0x00,0x0E,0x18,0xBE,0x6D,0x3D,0x3C,0x3D,0x6D,0xBE,0x18,0x0E,0x00,0x00]
       ],
-      2: [ // bottom rows (octopus)
-        ['.X....X.', '..X..X..', '.XXXXXX.', 'XXX.XXXX', 'XXXXXXXX', '.X.XX.X.', 'X.X..X.X', '........'],
-        ['.X....X.', 'X.X..X.X', '.XXXXXX.', 'XXX.XXXX', 'XXXXXXXX', '.X.XX.X.', '..X..X..', '.X....X.']
+      2: [ // bottom type, frame 0
+        [0x00,0x00,0x00,0x00,0x19,0x3A,0x6D,0xFA,0xFA,0x6D,0x3A,0x19,0x00,0x00,0x00,0x00],
+        [0x00,0x00,0x00,0x00,0x1A,0x3D,0x68,0xFC,0xFC,0x68,0x3D,0x1A,0x00,0x00,0x00,0x00]
       ]
     };
+    var ROM_PLAYER = [0x00,0x00,0x0F,0x1F,0x1F,0x1F,0x1F,0x7F,0xFF,0x7F,0x1F,0x1F,0x1F,0x1F,0x0F,0x00];
+    var ROM_SHIELD = [0xFF,0x0F,0xFF,0x1F,0xFF,0x3F,0xFF,0x7F,0xFF,0xFF,0xFC,0xFF,0xF8,0xFF,0xF0,0xFF,0xF0,0xFF,0xF0,0xFF,0xF0,0xFF,0xF0,0xFF,0xF0,0xFF,0xF0,0xFF,0xF8,0xFF,0xFC,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0x7F,0xFF,0x3F,0xFF,0x1F,0xFF,0x0F];
+    // shield memory: 22 rows x 2 bytes (16 bits). Flatten above as 22 rows of 2 bytes.
     function spriteType(row) { return row === 0 ? 0 : (row <= 2 ? 1 : 2); }
-    function drawAlien(x, y, row) {
-      var frames = ALIEN_SPRITES[spriteType(row)];
-      var bmp = frames[state.alienFrame];
-      ctx.fillStyle = '#fff';
-      for (var r = 0; r < bmp.length; r++) {
-        var line = bmp[r];
-        for (var c = 0; c < line.length; c++) {
-          if (line.charAt(c) === 'X') ctx.fillRect(x + c, y + r, 1, 1);
+    function drawRomSprite(bytes, x, y) {
+      var h = bytes.length;
+      for (var r = 0; r < h; r++) {
+        var byte = bytes[r];
+        for (var c = 0; c < 8; c++) {
+          if ((byte >> c) & 1) {
+            ctx.fillRect(x + r, y + (7 - c), 1, 1);
+          }
         }
       }
+    }
+    function drawAlien(x, y, row) {
+      var frames = ROM_ALIEN[spriteType(row)];
+      var bmp = frames[state.alienFrame];
+      ctx.fillStyle = '#fff';
+      drawRomSprite(bmp, x, y);
     }
 
     var raf = null;
