@@ -1774,6 +1774,13 @@
       btn.classList.add('selected');
       state.addCover = list[idx] || null;
     });
+    // Вертикальное колесо мыши прокручивает полосу обложек по горизонтали.
+    el.coverResults.addEventListener('wheel', function (e) {
+      if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      if (el.coverResults.scrollWidth <= el.coverResults.clientWidth) return;
+      e.preventDefault();
+      el.coverResults.scrollLeft += e.deltaY;
+    }, { passive: false });
   }
 
   function init() {

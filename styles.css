@@ -163,6 +163,7 @@ mark { background: rgba(52, 242, 232, .28); color: inherit; border-radius: 3px; 
 
 /* Окна настроек и добавления записи */
 .modal { width: min(520px, calc(100vw - 28px)); max-height: calc(100vh - 40px); padding: 0; border: 1px solid var(--line-2); border-radius: var(--r-l); background: #0e1626; color: var(--frost); box-shadow: 0 30px 80px rgba(0, 0, 0, .6); overflow: auto; }
+#add-dialog { width: min(1040px, calc(100vw - 28px)); }
 .modal::backdrop { background: rgba(4, 8, 15, .72); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
 .modal-body { display: flex; flex-direction: column; gap: 14px; padding: 20px 22px 22px; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
