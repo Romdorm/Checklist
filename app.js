@@ -577,6 +577,18 @@
         action.row = action.row.slice();
         action.row[action.row.length - 1] = '';
       }
+      // При отмене правки возвращаем прежнюю картинку обложки.
+      if (action.type === 'edit' && action.coverPath && action.coverBase64) {
+        await putCoverFile(action.coverPath, action.coverBase64, 'Возвращена обложка: ' + action.title);
+        cacheCover(action.coverPath, 'data:image/jpeg;base64,' + action.coverBase64);
+      }
+      // Если при правке обложку добавили с нуля, убираем новый файл.
+      if (action.type === 'edit' && action.removeCoverPath) {
+        try {
+          await deleteCoverFile(action.removeCoverPath, 'Удалена обложка: ' + action.title);
+        } catch (errCover) { /* файл могли уже удалить */ }
+        if (state.coverCache[action.removeCoverPath]) { delete state.coverCache[action.removeCoverPath]; writeCoverCache(); }
+      }
       var newData = null;
       for (var attempt = 1; ; attempt++) {
         var base = (await fetchRemoteData()).data;
@@ -1222,6 +1234,8 @@
     try {
       var coverIdx = sheet.columns.length;
       var oldCover = oldRow ? formatCell(oldRow[coverIdx]) : '';
+      // Прежняя обложка нужна, чтобы вернуть её кнопкой «Отменить».
+      var oldCoverB64 = (edit && oldCover && state.addCover) ? await fetchCoverBase64(oldCover) : '';
       var coverRel = '';
       var coverB64 = '';
       var coverNote = '';
@@ -1302,14 +1316,19 @@
       if (dataChanged) saveText = (edit ? 'Запись сохранена.' : 'Запись добавлена.') + coverNote + ' Сайт обновится в течение 1–2 минут.';
       else if (coverB64 && coverRel) saveText = (oldCover ? 'Обложка заменена.' : 'Обложка добавлена.') + ' Сайт обновится в течение 1–2 минут.';
       else saveText = coverNote.trim() || 'Изменений нет.';
-      // Для правки можно вернуть прежнее содержимое записи.
-      var undoAction = (dataChanged && edit) ? {
+      // Для правки можно вернуть прежнее содержимое записи и прежнюю обложку.
+      var coverReplaced = !!(edit && coverB64 && coverRel && oldCover);
+      var coverAdded = !!(edit && coverB64 && coverRel && !oldCover);
+      var undoAction = (edit && (dataChanged || coverReplaced || coverAdded)) ? {
         type: 'edit',
         sheetId: sheet.id,
         title: formatCell(row[0]),
         row: oldRow,
+        coverPath: coverReplaced ? oldCover : '',
+        coverBase64: coverReplaced ? oldCoverB64 : '',
+        removeCoverPath: coverAdded ? coverRel : '',
         message: 'Отменено изменение записи: ' + formatCell(row[0]) + ' (' + sheet.name + ')',
-        done: 'Изменение отменено.'
+        done: dataChanged ? 'Изменение отменено.' : 'Обложка возвращена.'
       } : null;
       toast(saveText, undoAction);
     } catch (err) {
