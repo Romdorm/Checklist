@@ -1045,6 +1045,7 @@
   }
 
   function resetCoverPick() {
+    hideCoverPreview();
     state.addCover = null;
     el.coverResults.hidden = true;
     el.coverResults.innerHTML = '';
@@ -1520,8 +1521,11 @@
     el.coverPreviewImg.src = src;
     el.coverPreviewImg.style.width = w + 'px';
     el.coverPreviewImg.style.height = h + 'px';
+    // Внутри открытого окна (top layer) превью должно лежать в самом окне.
+    var host = document.querySelector('dialog[open]') || document.body;
+    if (el.coverPreview.parentNode !== host) host.appendChild(el.coverPreview);
     el.coverPreview.hidden = false;
-    var art = img.closest('.card-art') || img.closest('.t-art') || img;
+    var art = img.closest('.card-art') || img.closest('.t-art') || img.closest('.cover-opt') || img;
     var r = art.getBoundingClientRect();
     var pw = w + 12;
     var ph = h + 12;
@@ -1747,7 +1751,7 @@
 
     // Наведение на обложку: через 0,5 секунды показываем картинку целиком.
     document.addEventListener('mouseover', function (e) {
-      var art = e.target.closest ? e.target.closest('.card-art, .t-art') : null;
+      var art = e.target.closest ? e.target.closest('.card-art, .t-art, .cover-opt') : null;
       var img = art ? art.querySelector('.cover, img') : null;
       if (!img || !img.getAttribute('src') || art === previewTarget) return;
       clearTimeout(previewTimer);
@@ -1757,7 +1761,7 @@
       }, 500);
     });
     document.addEventListener('mouseout', function (e) {
-      var art = e.target.closest ? e.target.closest('.card-art, .t-art') : null;
+      var art = e.target.closest ? e.target.closest('.card-art, .t-art, .cover-opt') : null;
       if (!art || art !== previewTarget) return;
       if (e.relatedTarget && art.contains(e.relatedTarget)) return;
       hideCoverPreview();
@@ -1776,7 +1780,7 @@
       e.stopPropagation();
       onEditClick(btn.getAttribute('data-sheet') || state.sheetId, Number(btn.getAttribute('data-edit')));
     });
-    el.addDialog.addEventListener('close', function () { state.edit = null; });
+    el.addDialog.addEventListener('close', function () { state.edit = null; hideCoverPreview(); });
     el.settingsDialog.addEventListener('close', function () { state.pendingEdit = null; });
     el.settingsBtn.addEventListener('click', openSettings);
     bindDialogClose(el.settingsDialog);
