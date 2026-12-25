@@ -570,6 +570,13 @@
         nd.updated = todayIso();
         return nd;
       };
+      // При отмене удаления возвращаем и файл обложки.
+      if (action.type === 'delete' && action.coverPath && action.coverBase64) {
+        await putCoverFile(action.coverPath, action.coverBase64, 'Возвращена обложка: ' + action.title);
+      } else if (action.type === 'delete' && action.coverPath) {
+        action.row = action.row.slice();
+        action.row[action.row.length - 1] = '';
+      }
       var newData = null;
       for (var attempt = 1; ; attempt++) {
         var base = (await fetchRemoteData()).data;
@@ -803,6 +810,25 @@
     if (existing.ok) { body.sha = (await existing.json()).sha; }
     else if (existing.status !== 404) throw new Error('GitHub: HTTP ' + existing.status);
     await ghRequest(url, { method: 'PUT', body: body });
+  }
+
+  async function deleteCoverFile(path, message) {
+    var url = ghContentsUrl(path);
+    var res = await fetch(url + '?ref=' + encodeURIComponent(REPO.branch) + '&t=' + Date.now(), { headers: ghHeaders(), cache: 'no-store' });
+    if (res.status === 404) return false;
+    if (!res.ok) throw new Error('GitHub: HTTP ' + res.status);
+    var info = await res.json();
+    await ghRequest(url, { method: 'DELETE', body: { message: message, sha: info.sha, branch: REPO.branch } });
+    return true;
+  }
+
+  async function fetchCoverBase64(path) {
+    try {
+      var res = await fetch(ghContentsUrl(path) + '?ref=' + encodeURIComponent(REPO.branch) + '&t=' + Date.now(), { headers: ghHeaders(), cache: 'no-store' });
+      if (!res.ok) return '';
+      var info = await res.json();
+      return String(info.content || '').replace(/\s+/g, '');
+    } catch (e) { return ''; }
   }
 
   async function commitDataJson(data, message) {
@@ -1304,10 +1330,14 @@
     var row = sheet.rows[state.edit.rowIndex];
     if (!row) return;
     var title = formatCell(row[0]);
-    if (!window.confirm('Удалить запись «' + title + '» с листа «' + sheet.name + '»?\n\nОбложка останется на сайте. Вернуть запись можно кнопкой «Отменить» внизу.')) return;
+    if (!window.confirm('Удалить запись «' + title + '» с листа «' + sheet.name + '»?\n\nОбложка тоже будет удалена. Вернуть запись и обложку можно кнопкой «Отменить» внизу.')) return;
     el.addDelete.disabled = true;
     showUploadBar();
     var removedIndex = state.edit.rowIndex;
+    var coverIdx = sheet.columns.length;
+    var coverPath = row[coverIdx] ? String(row[coverIdx]) : '';
+    var coverBase64 = '';
+    if (coverPath.indexOf('covers/') === 0) coverBase64 = await fetchCoverBase64(coverPath);
     try {
       var applyDel = function (baseData) {
         var nd = JSON.parse(JSON.stringify(baseData));
@@ -1339,16 +1369,28 @@
       }
       state.data = newData;
       state.edit = null;
+      // Удаляем файл обложки с GitHub и из локального кэша.
+      var coverNote = '';
+      if (coverPath.indexOf('covers/') === 0) {
+        try {
+          await deleteCoverFile(coverPath, 'Удалена обложка: ' + title + ' (' + sheet.name + ')');
+        } catch (errCover) {
+          coverNote = ' Обложку удалить не удалось: ' + (errCover.message || 'ошибка') + '.';
+        }
+        if (state.coverCache[coverPath]) { delete state.coverCache[coverPath]; writeCoverCache(); }
+      }
       el.addDialog.close();
       renderUpdated();
       renderTabs();
       renderView();
-      toast('Запись удалена. Сайт обновится в течение 1–2 минут.', {
+      toast('Запись удалена.' + coverNote + ' Сайт обновится в течение 1–2 минут.', {
         type: 'delete',
         sheetId: sheet.id,
         title: title,
         row: row,
         index: removedIndex,
+        coverPath: coverPath,
+        coverBase64: coverBase64,
         message: 'Возвращена запись: ' + title + ' (' + sheet.name + ')',
         done: 'Запись восстановлена.'
       });
