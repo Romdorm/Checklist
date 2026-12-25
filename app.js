@@ -1104,6 +1104,7 @@
   }
 
   function renderAddFields() {
+    setMsg(el.addMsg, '');
     var sheet = getSheet(el.addSheet.value);
     el.addFields.innerHTML = fieldDefs(sheet).map(function (f, i) {
       var extra = ((sheet.id === 'films' || sheet.id === 'anime') && i === 1) ? ' inputmode="decimal"' : '';
