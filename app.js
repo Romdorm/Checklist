@@ -600,6 +600,16 @@
     node.hidden = !text;
   }
 
+  // Понятные сообщения для сетевых ошибок и ответов сервера.
+  function friendlyError(err, fallback) {
+    var m = err && err.message ? String(err.message) : '';
+    if (!m || /Failed to fetch|NetworkError|Load failed|fetch failed/i.test(m)) {
+      return 'Нет связи с сервером. Проверьте интернет и попробуйте снова.';
+    }
+    if (/HTTP 5\d\d/.test(m)) return 'Сервис временно недоступен. Попробуйте позже.';
+    return m;
+  }
+
   function todayIso() {
     var d = new Date();
     var m = String(d.getMonth() + 1).padStart(2, '0');
@@ -1085,10 +1095,11 @@
     if (!title) { setMsg(el.addCoverStatus, 'Сначала введите название.'); if (titleInput) titleInput.focus(); return; }
     el.findCover.disabled = true;
     el.addCoverStatus.textContent = 'Ищем обложку…';
-    el.coverResults.hidden = true;
-    el.coverResults.innerHTML = '';
-    state.addCover = null;
-    try {
+          el.coverResults.hidden = true;
+      el.coverResults.innerHTML = '';
+      state.addCover = null;
+      hideCoverPreview();
+      try {
       var list = await searchCandidates(sheet, title);
       if (!list.length) { el.addCoverStatus.textContent = 'Ничего не найдено. Запись можно добавить без обложки.'; return; }
       el.addCoverStatus.textContent = 'Выберите обложку:';
@@ -1102,7 +1113,7 @@
       el.coverResults._list = list;
       state.addCover = list[0];
     } catch (err) {
-      el.addCoverStatus.textContent = err.message || 'Не удалось найти обложку.';
+      setMsg(el.addCoverStatus, friendlyError(err, 'Не удалось найти обложку.'));
     } finally {
       el.findCover.disabled = false;
     }
@@ -1276,7 +1287,7 @@
     } catch (err) {
       var msg = err && err.status === 409
         ? 'Файл data.json только что изменился. Обновите страницу и повторите.'
-        : ((err && err.message) || 'Не удалось сохранить запись.');
+        : friendlyError(err, 'Не удалось сохранить запись.');
       setMsg(el.addMsg, msg);
     } finally {
       hideUploadBar();
@@ -1292,7 +1303,7 @@
     var row = sheet.rows[state.edit.rowIndex];
     if (!row) return;
     var title = formatCell(row[0]);
-    if (!window.confirm('Удалить запись «' + title + '» с листа «' + sheet.name + '»?')) return;
+    if (!window.confirm('Удалить запись «' + title + '» с листа «' + sheet.name + '»?\n\nОбложка останется на сайте. Вернуть запись можно кнопкой «Отменить» внизу.')) return;
     el.addDelete.disabled = true;
     showUploadBar();
     var removedIndex = state.edit.rowIndex;
@@ -1341,7 +1352,7 @@
         done: 'Запись восстановлена.'
       });
     } catch (err) {
-      setMsg(el.addMsg, (err && err.message) || 'Не удалось удалить запись.');
+      setMsg(el.addMsg, friendlyError(err, 'Не удалось удалить запись.'));
     } finally {
       el.addDelete.disabled = false;
       hideUploadBar();
@@ -1719,13 +1730,17 @@
       window.open(href, '_blank', 'noopener');
     });
 
+    var searchTimer = null;
     el.search.addEventListener('input', function () {
       state.query = el.search.value;
       el.clear.hidden = state.query === '';
-      renderView();
+      // Перерисовываем список после короткой паузы, а не на каждый символ.
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(renderView, 120);
     });
 
     el.clear.addEventListener('click', function () {
+      clearTimeout(searchTimer);
       el.search.value = '';
       state.query = '';
       el.clear.hidden = true;
@@ -1734,6 +1749,7 @@
     });
 
     el.reset.addEventListener('click', function () {
+      clearTimeout(searchTimer);
       el.search.value = '';
       state.query = '';
       state.sortCol = 0;
