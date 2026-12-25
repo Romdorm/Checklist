@@ -857,6 +857,16 @@
     } catch (e) { return []; }
   }
 
+  // Обложки изданий книги на указанном языке (rus / eng).
+  async function olEditionCoverIds(workKey, lang) {
+    try {
+      var res = await fetch('https://openlibrary.org/search/editions.json?work_key=' + encodeURIComponent(workKey) + '&language=' + lang + '&fields=key,title,cover_i&limit=20');
+      if (!res.ok) return [];
+      var j = await res.json();
+      return (j.docs || []).filter(function (e) { return e.cover_i; }).map(function (e) { return e.cover_i; });
+    } catch (e) { return []; }
+  }
+
   async function searchCandidates(sheet, title) {
     var src = coverSource(sheet);
     if (src === 'kp') {
@@ -920,7 +930,24 @@
       return out3;
     }
     if (src === 'openlibrary') {
-      var res4 = await fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent(title) + '&limit=8&fields=title,author_name,cover_i,first_publish_year');
+      // Сначала русские издания, если у них есть обложки.
+      var resRu = await fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent(title) + '&language=rus&limit=2&fields=key,title,author_name,cover_i,first_publish_year');
+      if (resRu.ok) {
+        var jRu = await resRu.json();
+        var ruDocs = (jRu.docs || []).filter(function (b) { return b.key; }).slice(0, 2);
+        var ruLists = await Promise.all(ruDocs.map(function (b) { return olEditionCoverIds(b.key, 'rus'); }));
+        var outRu = [];
+        ruDocs.forEach(function (b, i) {
+          var sub = [b.first_publish_year || '', (b.author_name || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ');
+          (ruLists[i] || []).forEach(function (id, n) {
+            var raw = 'https://covers.openlibrary.org/b/id/' + id + '-L.jpg';
+            outRu.push({ title: b.title || '—', sub: (sub ? sub + ' · ' : '') + 'рус. обложка ' + (n + 1), img: proxied(raw, 220), full: proxied(raw, 640) });
+          });
+        });
+        if (outRu.length) return outRu;
+      }
+      // Русских обложек нет — берём английские.
+      var res4 = await fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent(title) + '&language=eng&limit=8&fields=key,title,author_name,cover_i,first_publish_year');
       if (res4.status === 429) throw new Error('Open Library: слишком много запросов. Попробуйте позже.');
       if (!res4.ok) throw new Error('Open Library: HTTP ' + res4.status);
       var j4 = await res4.json();
@@ -935,7 +962,7 @@
         if (!ids.length && b.cover_i) ids = [b.cover_i];
         ids.forEach(function (id, n) {
           var raw = 'https://covers.openlibrary.org/b/id/' + id + '-L.jpg';
-          out4.push({ title: b.title || '—', sub: (sub ? sub + ' · ' : '') + 'обложка ' + (n + 1), img: proxied(raw, 220), full: proxied(raw, 640) });
+          out4.push({ title: b.title || '—', sub: (sub ? sub + ' · ' : '') + 'англ. обложка ' + (n + 1), img: proxied(raw, 220), full: proxied(raw, 640) });
         });
       });
       return out4;
