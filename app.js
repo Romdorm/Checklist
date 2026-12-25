@@ -603,7 +603,8 @@
   // Понятные сообщения для сетевых ошибок и ответов сервера.
   function friendlyError(err, fallback) {
     var m = err && err.message ? String(err.message) : '';
-    if (!m || /Failed to fetch|NetworkError|Load failed|fetch failed/i.test(m)) {
+    if (!m) return fallback || 'Не удалось выполнить запрос.';
+    if (/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(m)) {
       return 'Нет связи с сервером. Проверьте интернет и попробуйте снова.';
     }
     if (/HTTP 5\d\d/.test(m)) return 'Сервис временно недоступен. Попробуйте позже.';
