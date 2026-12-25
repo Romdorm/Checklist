@@ -888,16 +888,18 @@
         var raw = f.posterUrlPreview || f.posterUrl;
         var name = f.nameRu || f.nameEn || '—';
         var sub = [f.year || '', f.type === 'TV_SERIES' ? 'сериал' : f.type === 'TV_SHOW' ? 'шоу' : ''].filter(Boolean).join(' · ');
-        var posters = posterLists[i];
-        if (posters && posters.length) {
-          posters.forEach(function (p, n) {
-            var full = p.imageUrl || p.previewUrl;
-            var small = p.previewUrl || p.imageUrl;
-            out.push({ title: name, sub: (sub ? sub + ' · ' : '') + 'постер ' + (n + 1), img: proxied(small, 220), full: proxied(full, 640) });
-          });
-        } else {
-          out.push({ title: name, sub: sub, img: proxied(raw, 220), full: proxied(raw, 640) });
-        }
+        // Основной постер из поиска (как правило, русский) всегда первый.
+        var picks = [{ small: f.posterUrlPreview || raw, full: f.posterUrl || raw }];
+        (posterLists[i] || []).forEach(function (p) {
+          var full = p.imageUrl || p.previewUrl;
+          var small = p.previewUrl || p.imageUrl;
+          if (!full) return;
+          if (picks.some(function (x) { return x.full === full; })) return;
+          picks.push({ small: small, full: full });
+        });
+        picks.forEach(function (p, n) {
+          out.push({ title: name, sub: (sub ? sub + ' · ' : '') + 'постер ' + (n + 1), img: proxied(p.small, 220), full: proxied(p.full, 640) });
+        });
       });
       return out;
     }
