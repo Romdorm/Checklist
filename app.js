@@ -835,6 +835,28 @@
     return url;
   }
 
+  // Все постеры фильма из API (страница 1).
+  async function kpPosters(key, filmId) {
+    try {
+      var res = await fetch(KP_API + '/v2.2/films/' + filmId + '/images?type=POSTER&page=1', {
+        headers: { 'X-API-KEY': key, accept: 'application/json' }
+      });
+      if (!res.ok) return [];
+      var j = await res.json();
+      return (j.items || []).filter(function (it) { return it.imageUrl || it.previewUrl; });
+    } catch (e) { return []; }
+  }
+
+  // Все обложки книги (work) из Open Library.
+  async function olCovers(workKey) {
+    try {
+      var res = await fetch('https://openlibrary.org' + workKey + '.json');
+      if (!res.ok) return [];
+      var j = await res.json();
+      return (j.covers || []).filter(function (id) { return id > 0; });
+    } catch (e) { return []; }
+  }
+
   async function searchCandidates(sheet, title) {
     var src = coverSource(sheet);
     if (src === 'kp') {
@@ -847,14 +869,30 @@
       if (res.status === 429) throw new Error('Лимит запросов Kinopoisk API. Попробуйте позже.');
       if (!res.ok) throw new Error('Kinopoisk API: HTTP ' + res.status);
       var j = await res.json();
-      return (j.films || []).filter(function (f) { return f.posterUrlPreview || f.posterUrl; }).slice(0, 8).map(function (f) {
+      var films = (j.films || []).filter(function (f) { return f.posterUrlPreview || f.posterUrl; }).slice(0, 8);
+      var posterLists = await Promise.all(films.map(function (f, i) {
+        return i < 3 ? kpPosters(kpKey, f.filmId) : [];
+      }));
+      var out = [];
+      films.forEach(function (f, i) {
         var raw = f.posterUrlPreview || f.posterUrl;
+        var name = f.nameRu || f.nameEn || '—';
         var sub = [f.year || '', f.type === 'TV_SERIES' ? 'сериал' : f.type === 'TV_SHOW' ? 'шоу' : ''].filter(Boolean).join(' · ');
-        return { title: f.nameRu || f.nameEn || '—', sub: sub, img: proxied(raw, 220), full: proxied(raw, 640) };
+        var posters = posterLists[i];
+        if (posters && posters.length) {
+          posters.forEach(function (p, n) {
+            var full = p.imageUrl || p.previewUrl;
+            var small = p.previewUrl || p.imageUrl;
+            out.push({ title: name, sub: (sub ? sub + ' · ' : '') + 'постер ' + (n + 1), img: proxied(small, 220), full: proxied(full, 640) });
+          });
+        } else {
+          out.push({ title: name, sub: sub, img: proxied(raw, 220), full: proxied(raw, 640) });
+        }
       });
+      return out;
     }
     if (src === 'shikimori') {
-      var gql = 'query($s: String) { animes(search: $s, limit: 8) { id name russian kind score poster { mainUrl originalUrl } } }';
+      var gql = 'query($s: String) { animes(search: $s, limit: 8) { id name russian kind score poster { mainUrl originalUrl } screenshots { originalUrl x332Url x166Url } } }';
       var res3 = await fetch(SHIKI_API, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -865,22 +903,42 @@
       var j3 = await res3.json();
       if (j3.errors && j3.errors.length) throw new Error('Shikimori API: ' + (j3.errors[0].message || 'ошибка запроса'));
       var kinds = { tv: 'сериал', movie: 'фильм', ova: 'OVA', ona: 'ONA', special: 'спешл', tv_special: 'спешл', music: 'клип', cm: 'реклама', pv: 'трейлер' };
-      return ((j3.data && j3.data.animes) || []).filter(function (a) { return a.poster && (a.poster.originalUrl || a.poster.mainUrl); }).map(function (a) {
+      var out3 = [];
+      ((j3.data && j3.data.animes) || []).filter(function (a) { return a.poster && (a.poster.originalUrl || a.poster.mainUrl); }).forEach(function (a) {
         var raw = a.poster.originalUrl || a.poster.mainUrl;
+        var name = a.russian || a.name || '—';
         var sub = [a.score ? '★ ' + a.score : '', kinds[a.kind] || a.kind || ''].filter(Boolean).join(' · ');
-        return { title: a.russian || a.name || '—', sub: sub, img: proxied(raw, 220), full: proxied(raw, 640) };
+        var images = [{ url: raw, label: 'постер' }];
+        (a.screenshots || []).forEach(function (s) {
+          var u = s.originalUrl || s.x332Url || s.x166Url;
+          if (u) images.push({ url: u, label: 'кадр' });
+        });
+        images.forEach(function (im, n) {
+          out3.push({ title: name, sub: (sub ? sub + ' · ' : '') + im.label + ' ' + (n + 1), img: proxied(im.url, 220), full: proxied(im.url, 640) });
+        });
       });
+      return out3;
     }
     if (src === 'openlibrary') {
       var res4 = await fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent(title) + '&limit=8&fields=title,author_name,cover_i,first_publish_year');
       if (res4.status === 429) throw new Error('Open Library: слишком много запросов. Попробуйте позже.');
       if (!res4.ok) throw new Error('Open Library: HTTP ' + res4.status);
       var j4 = await res4.json();
-      return (j4.docs || []).filter(function (b) { return b.cover_i; }).map(function (b) {
-        var raw = 'https://covers.openlibrary.org/b/id/' + b.cover_i + '-L.jpg';
+      var docs = (j4.docs || []).filter(function (b) { return b.cover_i || b.key; }).slice(0, 8);
+      var coverLists = await Promise.all(docs.map(function (b, i) {
+        return i < 3 && b.key ? olCovers(b.key) : [];
+      }));
+      var out4 = [];
+      docs.forEach(function (b, i) {
         var sub = [b.first_publish_year || '', (b.author_name || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ');
-        return { title: b.title || '—', sub: sub, img: proxied(raw, 220), full: proxied(raw, 640) };
+        var ids = (coverLists[i] || []).slice();
+        if (!ids.length && b.cover_i) ids = [b.cover_i];
+        ids.forEach(function (id, n) {
+          var raw = 'https://covers.openlibrary.org/b/id/' + id + '-L.jpg';
+          out4.push({ title: b.title || '—', sub: (sub ? sub + ' · ' : '') + 'обложка ' + (n + 1), img: proxied(raw, 220), full: proxied(raw, 640) });
+        });
       });
+      return out4;
     }
     if (src === 'rawg') {
       var rawgKey = storeGet(STORE.rawg);
@@ -889,14 +947,23 @@
       if (res2.status === 401 || res2.status === 403) throw new Error('Ключ RAWG API не подошёл.');
       if (!res2.ok) throw new Error('RAWG API: HTTP ' + res2.status);
       var j2 = await res2.json();
-      return (j2.results || []).filter(function (g) { return g.background_image; }).map(function (g) {
-        return {
-          title: g.name,
-          sub: g.released ? String(g.released).slice(0, 4) : '',
-          img: g.background_image,
-          full: rawgResize(g.background_image)
-        };
+      var out2 = [];
+      (j2.results || []).filter(function (g) { return g.background_image; }).forEach(function (g) {
+        var sub = g.released ? String(g.released).slice(0, 4) : '';
+        var urls = [g.background_image];
+        (g.short_screenshots || []).forEach(function (s) { if (s.image) urls.push(s.image); });
+        var seen = {};
+        urls = urls.filter(function (u) { if (seen[u]) return false; seen[u] = true; return true; });
+        urls.forEach(function (u, n) {
+          out2.push({
+            title: g.name,
+            sub: (sub ? sub + ' · ' : '') + (n === 0 ? 'обложка' : 'изображение ' + n),
+            img: u,
+            full: rawgResize(u)
+          });
+        });
       });
+      return out2;
     }
     return [];
   }
