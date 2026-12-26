@@ -1138,7 +1138,7 @@
     el.addFields.innerHTML = fieldDefs(sheet).map(function (f, i) {
       if (f.type === 'rating') {
         var segs = '';
-        for (var v = 1; v <= 10; v++) segs += '<button type="button" class="rating-seg" data-v="' + v + '" title="Оценка ' + v + '">' + v + '</button>';
+        for (var v = 1; v <= 10; v++) segs += '<button type="button" class="rating-seg" data-v="' + v + '" title="Оценка ' + v + '" aria-label="Оценка ' + v + '"></button>';
         return '<div class="field rating-field"><span>' + esc(f.name) + '</span>' +
           '<div class="rating-bar" role="group" aria-label="Оценка от 1 до 10">' + segs + '</div>' +
           '<input id="add-f' + i + '" data-col="' + i + '" type="text" inputmode="decimal" placeholder="' + esc(f.placeholder) + '" autocomplete="off"></div>';
@@ -1161,7 +1161,7 @@
     for (var i = 0; i < segs.length; i++) {
       var v = i + 1;
       var on = val > 0 && v <= val;
-      segs[i].className = 'rating-seg' + (on ? ' on rating-' + v : '');
+      segs[i].className = 'rating-seg' + (on ? ' on' : '');
       segs[i].setAttribute('aria-pressed', String(val > 0 && Math.round(val) === v));
     }
   }

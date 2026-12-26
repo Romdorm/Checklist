@@ -179,25 +179,17 @@ mark { background: rgba(52, 242, 232, .28); color: inherit; border-radius: 3px; 
 .field select { appearance: none; -webkit-appearance: none; padding-right: 36px; background: rgba(8, 13, 22, .7) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a7b3c4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 16px 16px; cursor: pointer; }
 .field select option { background: #0e1626; color: var(--frost); }
 .field input:focus, .field select:focus { border-color: rgba(52, 242, 232, .6); box-shadow: 0 0 0 3px rgba(52, 242, 232, .16); }
-/* Полоса оценки от 1 до 10 в окне добавления и редактирования */
-.rating-bar { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
-.rating-seg { height: 38px; min-width: 0; padding: 0; border-radius: 8px; border: 1px solid var(--line-2); background: rgba(8, 13, 22, .7); color: var(--muted); font: 600 13px/1 Figtree, sans-serif; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
-.rating-seg:hover { border-color: rgba(var(--fg-rgb), .35); color: var(--frost); }
-.rating-seg:focus-visible { outline: 2px solid rgba(52, 242, 232, .6); outline-offset: 2px; }
-.rating-seg.on { border-color: transparent; font-weight: 700; }
-.rating-seg.on.rating-10, .rating-seg.on.rating-9 { background: rgba(52, 242, 232, .26); color: var(--cyan); }
-.rating-seg.on.rating-8 { background: rgba(52, 242, 232, .16); color: #9bf7f1; }
-.rating-seg.on.rating-7, .rating-seg.on.rating-6 { background: rgba(244, 248, 252, .16); color: var(--frost); }
-.rating-seg.on.rating-5, .rating-seg.on.rating-4 { background: rgba(245, 184, 61, .22); color: #f5c66e; }
-.rating-seg.on.rating-1, .rating-seg.on.rating-2, .rating-seg.on.rating-3 { background: rgba(255, 99, 99, .22); color: #ff9c9c; }
-[data-theme="light"] .rating-seg.on.rating-10, [data-theme="light"] .rating-seg.on.rating-9 { background: rgba(14, 159, 151, .2); color: #0b7d76; }
-[data-theme="light"] .rating-seg.on.rating-8 { background: rgba(14, 159, 151, .13); color: #0b7d76; }
-[data-theme="light"] .rating-seg.on.rating-7, [data-theme="light"] .rating-seg.on.rating-6 { background: rgba(15, 23, 42, .1); color: #334155; }
-[data-theme="light"] .rating-seg.on.rating-5, [data-theme="light"] .rating-seg.on.rating-4 { background: rgba(217, 130, 10, .18); color: #925b06; }
-[data-theme="light"] .rating-seg.on.rating-1, [data-theme="light"] .rating-seg.on.rating-2, [data-theme="light"] .rating-seg.on.rating-3 { background: rgba(220, 38, 38, .15); color: #b91c1c; }
+/* Полоса оценки от 1 до 10 в окне добавления и редактирования: цельная капсула из 10 делений */
+.rating-bar { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 0; height: 38px; border: 1px solid rgba(var(--fg-rgb), .26); border-radius: 999px; background: rgba(8, 13, 22, .7); overflow: hidden; }
+.rating-seg { height: 100%; min-width: 0; padding: 0; border: 0; border-left: 1px solid rgba(var(--fg-rgb), .22); border-radius: 0; background: transparent; color: transparent; font-size: 0; cursor: pointer; transition: background .15s; }
+.rating-seg:first-child { border-left: 0; }
+.rating-seg:hover { background: rgba(var(--fg-rgb), .1); }
+.rating-seg:focus-visible { outline: 0; background: rgba(var(--fg-rgb), .14); box-shadow: inset 0 0 0 2px rgba(52, 242, 232, .7); }
+.rating-seg.on { background: rgba(52, 242, 232, .38); }
+[data-theme="light"] .rating-bar { background: rgba(255, 255, 255, .8); }
+[data-theme="light"] .rating-seg.on { background: rgba(14, 159, 151, .4); }
 @media (max-width: 480px) {
-  .rating-bar { gap: 3px; }
-  .rating-seg { height: 34px; font-size: 11px; }
+  .rating-bar { height: 34px; }
 }
 .fields { display: flex; flex-direction: column; gap: 12px; }
 .cover-box { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-m); background: rgba(var(--fg-rgb), .03); }
