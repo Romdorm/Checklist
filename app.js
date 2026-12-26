@@ -1138,10 +1138,10 @@
     el.addFields.innerHTML = fieldDefs(sheet).map(function (f, i) {
       if (f.type === 'rating') {
         var segs = '';
-        for (var v = 1; v <= 10; v++) segs += '<button type="button" class="rating-seg" data-v="' + v + '" title="Оценка ' + v + '" aria-label="Оценка ' + v + '"></button>';
+        for (var v = 1; v <= 10; v++) segs += '<button type="button" class="rating-seg" data-v="' + v + '" title="Оценка ' + v + '" aria-label="Оценка ' + v + '">' + v + '</button>';
         return '<div class="field rating-field"><span>' + esc(f.name) + '</span>' +
           '<div class="rating-bar" role="group" aria-label="Оценка от 1 до 10">' + segs + '</div>' +
-          '<input id="add-f' + i + '" data-col="' + i + '" type="text" inputmode="decimal" placeholder="' + esc(f.placeholder) + '" autocomplete="off"></div>';
+          '<input id="add-f' + i + '" data-col="' + i + '" type="hidden" value=""></div>';
       }
       return '<label class="field"><span>' + esc(f.name) + '</span><input id="add-f' + i + '" data-col="' + i + '" type="' + f.type + '" placeholder="' + esc(f.placeholder) + '" autocomplete="off"></label>';
     }).join('');
@@ -1157,12 +1157,15 @@
     if (!field) return;
     var num = parseFloat(String(input.value).replace(',', '.'));
     var val = isFinite(num) ? Math.max(0, Math.min(10, num)) : 0;
+    // Цвет шкалы: 1–4 красный, 5–7 серый, 8–10 зелёный.
+    var rounded = Math.round(val);
+    var band = rounded <= 4 ? 'red' : rounded <= 7 ? 'grey' : 'green';
     var segs = field.querySelectorAll('.rating-seg');
     for (var i = 0; i < segs.length; i++) {
       var v = i + 1;
       var on = val > 0 && v <= val;
-      segs[i].className = 'rating-seg' + (on ? ' on' : '');
-      segs[i].setAttribute('aria-pressed', String(val > 0 && Math.round(val) === v));
+      segs[i].className = 'rating-seg' + (on ? ' on band-' + band : '');
+      segs[i].setAttribute('aria-pressed', String(val > 0 && rounded === v));
     }
   }
 
@@ -1930,10 +1933,6 @@
       var cur = parseFloat(String(input.value).replace(',', '.'));
       input.value = (isFinite(cur) && cur === v) ? '' : String(v);
       syncRatingBar(input);
-    });
-    el.addFields.addEventListener('input', function (e) {
-      var t = e.target;
-      if (t && t.matches && t.matches('.rating-field input[data-col]')) syncRatingBar(t);
     });
     el.findCover.addEventListener('click', onFindCover);
     el.addForm.addEventListener('submit', submitAdd);
