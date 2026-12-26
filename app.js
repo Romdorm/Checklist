@@ -153,8 +153,26 @@
     return list;
   }
 
+  // Оценка есть на каждом листе; колонку ищем по названию.
+  var RATING_NAME = 'Оценка';
+
+  function isRatingColumn(sheet, col) {
+    return col >= 0 && sheet.columns[col] === RATING_NAME;
+  }
+
+  function ratingCol(sheet) {
+    return sheet.columns.indexOf(RATING_NAME);
+  }
+
   function isNumericColumn(sheet, col) {
-    return (sheet.id === 'films' || sheet.id === 'anime') && col === 1;
+    return isRatingColumn(sheet, col);
+  }
+
+  // Значок оценки: цвет зависит от числа (1–10).
+  function ratingChipHtml(value) {
+    var num = Number(String(value).replace(',', '.'));
+    var cls = isFinite(num) ? Math.max(1, Math.min(10, Math.round(num))) : 5;
+    return '<span class="chip rating rating-' + cls + '">★ ' + esc(String(value).replace('.', ',')) + '</span>';
   }
 
   function formatCell(value) {
@@ -195,13 +213,12 @@
 
   function cardChips(sheet, row, query) {
     var chips = [];
-    if (sheet.id === 'films' || sheet.id === 'anime') {
-      var rating = formatCell(row[1]);
-      if (rating !== '') {
-        var cls = Math.round(Number(rating));
-        chips.push('<span class="chip rating rating-' + cls + '">★ ' + esc(rating.replace('.', ',')) + '</span>');
-      }
-    } else if (sheet.id === 'console') {
+    var rc = ratingCol(sheet);
+    if (rc >= 0) {
+      var rating = formatCell(row[rc]);
+      if (rating !== '') chips.push(ratingChipHtml(rating));
+    }
+    if (sheet.id === 'console') {
       var consoleName = formatCell(row[2]);
       if (consoleName) chips.push('<span class="chip">' + highlight(consoleName, query) + '</span>');
     } else if (sheet.id === 'pc' || sheet.id === 'mobile') {
@@ -332,8 +349,8 @@
   function tableCellHtml(sheet, row, col, query) {
     var value = formatCell(row[col]);
     if (col === 0) return '<th class="t-title" scope="row">' + highlight(value, query) + '</th>';
-    if ((sheet.id === 'films' || sheet.id === 'anime') && col === 1 && value !== '') {
-      return '<td><span class="chip rating rating-' + Math.round(Number(value)) + '">★ ' + esc(value.replace('.', ',')) + '</span></td>';
+    if (isRatingColumn(sheet, col) && value !== '') {
+      return '<td>' + ratingChipHtml(value) + '</td>';
     }
     return '<td>' + highlight(value, query) + '</td>';
   }
@@ -1107,7 +1124,7 @@
       var type = 'text';
       var placeholder = '';
       if (i === 0) placeholder = 'Название';
-      else if ((sheet.id === 'films' || sheet.id === 'anime') && name === 'Оценка') { placeholder = 'Например, 8 или 8,5'; }
+      else if (name === RATING_NAME) { type = 'rating'; placeholder = 'Например, 8 или 8,5'; }
       else if (name === 'Автор') placeholder = 'Автор книги';
       else if (name === 'Консоль') placeholder = 'Например, PlayStation 5';
       else placeholder = 'Например, Normal';
@@ -1119,13 +1136,39 @@
     setMsg(el.addMsg, '');
     var sheet = getSheet(el.addSheet.value);
     el.addFields.innerHTML = fieldDefs(sheet).map(function (f, i) {
-      var extra = ((sheet.id === 'films' || sheet.id === 'anime') && i === 1) ? ' inputmode="decimal"' : '';
-      return '<label class="field"><span>' + esc(f.name) + '</span><input id="add-f' + i + '" data-col="' + i + '" type="' + f.type + '" placeholder="' + esc(f.placeholder) + '"' + extra + ' autocomplete="off"></label>';
+      if (f.type === 'rating') {
+        var segs = '';
+        for (var v = 1; v <= 10; v++) segs += '<button type="button" class="rating-seg" data-v="' + v + '" title="Оценка ' + v + '">' + v + '</button>';
+        return '<div class="field rating-field"><span>' + esc(f.name) + '</span>' +
+          '<div class="rating-bar" role="group" aria-label="Оценка от 1 до 10">' + segs + '</div>' +
+          '<input id="add-f' + i + '" data-col="' + i + '" type="text" inputmode="decimal" placeholder="' + esc(f.placeholder) + '" autocomplete="off"></div>';
+      }
+      return '<label class="field"><span>' + esc(f.name) + '</span><input id="add-f' + i + '" data-col="' + i + '" type="' + f.type + '" placeholder="' + esc(f.placeholder) + '" autocomplete="off"></label>';
     }).join('');
     var src = coverSource(sheet);
     el.addCoverBox.hidden = !src;
     el.addCoverLabel.textContent = src === 'kp' ? 'Обложка (Kinopoisk)' : src === 'shikimori' ? 'Обложка (Shikimori)' : src === 'openlibrary' ? 'Обложка (Open Library)' : 'Обложка (RAWG)';
     resetCoverPick();
+  }
+
+  // Полоса оценки: заполняем сегменты до введённого числа (1–10).
+  function syncRatingBar(input) {
+    var field = input.closest('.rating-field');
+    if (!field) return;
+    var num = parseFloat(String(input.value).replace(',', '.'));
+    var val = isFinite(num) ? Math.max(0, Math.min(10, num)) : 0;
+    var segs = field.querySelectorAll('.rating-seg');
+    for (var i = 0; i < segs.length; i++) {
+      var v = i + 1;
+      var on = val > 0 && v <= val;
+      segs[i].className = 'rating-seg' + (on ? ' on rating-' + v : '');
+      segs[i].setAttribute('aria-pressed', String(val > 0 && Math.round(val) === v));
+    }
+  }
+
+  function syncRatingBars() {
+    var inputs = el.addFields.querySelectorAll('.rating-field input[data-col]');
+    for (var i = 0; i < inputs.length; i++) syncRatingBar(inputs[i]);
   }
 
   async function onFindCover() {
@@ -1195,6 +1238,7 @@
     renderAddFields();
     var inputs = el.addFields.querySelectorAll('input[data-col]');
     for (var i = 0; i < inputs.length; i++) inputs[i].value = row[i] == null ? '' : String(row[i]);
+    syncRatingBars();
     if (!el.addCoverBox.hidden) {
       el.addCoverStatus.textContent = row[sheet.columns.length]
         ? 'Текущая обложка сохранена. Нажмите «Найти обложку», чтобы заменить её.'
@@ -1222,10 +1266,11 @@
     });
     if (dup) { setMsg(el.addMsg, 'Запись с таким названием уже есть на листе «' + sheet.name + '».'); return; }
     var row = sheet.columns.map(function (_, c) { return values[c] == null ? '' : values[c]; });
-    if ((sheet.id === 'films' || sheet.id === 'anime') && row[1] !== '') {
-      var num = Number(String(row[1]).replace(',', '.'));
+    var rc = ratingCol(sheet);
+    if (rc >= 0 && row[rc] !== '') {
+      var num = Number(String(row[rc]).replace(',', '.'));
       if (!isFinite(num) || num < 1 || num > 10) { setMsg(el.addMsg, 'Оценка должна быть числом от 1 до 10.'); return; }
-      row[1] = Math.round(num * 10) / 10;
+      row[rc] = Math.round(num * 10) / 10;
     }
 
     el.addSubmit.disabled = true;
@@ -1874,6 +1919,22 @@
     el.settingsFileBtn.addEventListener('click', function () { el.settingsFile.click(); });
     el.settingsFile.addEventListener('change', onSettingsFile);
     el.addSheet.addEventListener('change', renderAddFields);
+    // Клик по делению полосы ставит оценку; повторный клик по той же оценке убирает её.
+    el.addFields.addEventListener('click', function (e) {
+      var seg = e.target.closest('.rating-seg');
+      if (!seg) return;
+      var field = seg.closest('.rating-field');
+      var input = field ? field.querySelector('input[data-col]') : null;
+      if (!input) return;
+      var v = Number(seg.getAttribute('data-v'));
+      var cur = parseFloat(String(input.value).replace(',', '.'));
+      input.value = (isFinite(cur) && cur === v) ? '' : String(v);
+      syncRatingBar(input);
+    });
+    el.addFields.addEventListener('input', function (e) {
+      var t = e.target;
+      if (t && t.matches && t.matches('.rating-field input[data-col]')) syncRatingBar(t);
+    });
     el.findCover.addEventListener('click', onFindCover);
     el.addForm.addEventListener('submit', submitAdd);
     el.coverResults.addEventListener('click', function (e) {
