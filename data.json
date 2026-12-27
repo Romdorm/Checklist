@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-27",
-  "totalRows": 546,
+  "totalRows": 547,
   "sheets": [
     {
       "id": "pc",
@@ -159,7 +159,8 @@
         ["Grand Theft Auto IV", "-", "", "covers/pc/grand-theft-auto-iv.jpg"],
         ["Max Payne", "Беглец", "", "covers/pc/max-payne.jpg"],
         ["Moon Sweepers", "-", ""],
-        ["Pony Island", "-", "", "covers/pc/pony-island.jpg"]
+        ["Pony Island", "-", "", "covers/pc/pony-island.jpg"],
+        ["Playrooms", "Normal", 7, "covers/pc/playrooms.jpg"]
       ]
     },
     {
