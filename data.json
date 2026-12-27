@@ -460,7 +460,7 @@
       "name": "Сериалы",
       "columns": ["Сериал", "Сезон", "Серия", "Просмотрено", "Оценка"],
       "rows": [
-        ["Бесстыжие", "", "", "", "", "covers/films/besstyzhie.jpg"],
+        ["Бесстыжие", "", "", "Да", 8, "covers/films/besstyzhie.jpg"],
         ["Гравити Фолз", "", "", "", 9, "covers/films/graviti-folz.jpg"],
         ["Доктор Хаус", "", "", "Да", 9, "covers/films/doktor-haus.jpg"],
         ["Игра престолов", "", "", "", 9, "covers/films/igra-prestolov.jpg"],
