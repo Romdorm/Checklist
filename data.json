@@ -465,7 +465,7 @@
         ["Доктор Хаус", "", "", "Да", 9, "covers/films/doktor-haus.jpg"],
         ["Игра престолов", "", "", "Да", 9, "covers/films/igra-prestolov.jpg"],
         ["Конец света", "", "", "Да", 5, "covers/films/konets-sveta.jpg"],
-        ["Король и Шут", "", "", "", "", "covers/films/korol-i-shut.jpg"],
+        ["Король и Шут", "", "", "Да", 7, "covers/films/korol-i-shut.jpg"],
         ["Локи", "", "", "", "", "covers/films/loki.jpg"],
         ["Мир! Дружба! Жвачка!", "", "", "", 7, "covers/films/mir-druzhba-zhvachka.jpg"],
         ["Монстры-коммандос", "", "", "", "", "covers/films/monstry-kommandos.jpg"],
