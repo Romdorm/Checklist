@@ -164,8 +164,15 @@
     return sheet.columns.indexOf(RATING_NAME);
   }
 
+  // Сериалы: сезон, серия и отметка «просмотрен полностью».
+  var SEASON_NAME = 'Сезон';
+  var EPISODE_NAME = 'Серия';
+  var WATCHED_NAME = 'Просмотрено';
+  var WATCHED_YES = 'Да';
+
   function isNumericColumn(sheet, col) {
-    return isRatingColumn(sheet, col);
+    var name = sheet.columns[col];
+    return isRatingColumn(sheet, col) || name === SEASON_NAME || name === EPISODE_NAME;
   }
 
   // Значок оценки: цвет зависит от числа (1–10).
@@ -224,6 +231,18 @@
     } else if (sheet.id === 'pc' || sheet.id === 'mobile') {
       var difficulty = formatCell(row[1]);
       if (!isEmptyCell(difficulty)) chips.push('<span class="chip">' + highlight(difficulty, query) + '</span>');
+    } else if (sheet.id === 'series') {
+      var wc = sheet.columns.indexOf(WATCHED_NAME);
+      var sc = sheet.columns.indexOf(SEASON_NAME);
+      var ec = sheet.columns.indexOf(EPISODE_NAME);
+      if (wc >= 0 && !isEmptyCell(formatCell(row[wc]))) {
+        chips.push('<span class="chip watched">Просмотрен</span>');
+      } else {
+        var parts = [];
+        if (sc >= 0 && formatCell(row[sc]).trim()) parts.push('С' + formatCell(row[sc]).trim());
+        if (ec >= 0 && formatCell(row[ec]).trim()) parts.push('Э' + formatCell(row[ec]).trim());
+        if (parts.length) chips.push('<span class="chip">' + esc(parts.join(' · ')) + '</span>');
+      }
     }
     return chips.join('');
   }
@@ -240,7 +259,7 @@
   // Ссылка на поиск в Google по записи: название + тип листа.
   function googleUrl(sheet, row) {
     var title = formatCell(row[0]);
-    var suffix = sheet.id === 'films' ? ' фильм' : sheet.id === 'anime' ? ' аниме' : sheet.id === 'books' ? ' книга' : ' игра';
+    var suffix = sheet.id === 'films' ? ' фильм' : sheet.id === 'series' ? ' сериал' : sheet.id === 'anime' ? ' аниме' : sheet.id === 'books' ? ' книга' : ' игра';
     return 'https://www.google.com/search?q=' + encodeURIComponent(title + suffix);
   }
 
@@ -1125,6 +1144,9 @@
       var placeholder = '';
       if (i === 0) placeholder = 'Название';
       else if (name === RATING_NAME) { type = 'rating'; placeholder = 'Например, 8 или 8,5'; }
+      else if (name === SEASON_NAME) { type = 'number'; placeholder = 'Например, 1'; }
+      else if (name === EPISODE_NAME) { type = 'number'; placeholder = 'Например, 5'; }
+      else if (name === WATCHED_NAME) { type = 'checkbox'; placeholder = ''; }
       else if (name === 'Автор') placeholder = 'Автор книги';
       else if (name === 'Консоль') placeholder = 'Например, PlayStation 5';
       else placeholder = 'Например, Normal';
@@ -1143,7 +1165,11 @@
           '<div class="rating-bar" role="group" aria-label="Оценка от 1 до 10">' + segs + '</div>' +
           '<input id="add-f' + i + '" data-col="' + i + '" type="hidden" value=""></div>';
       }
-      return '<label class="field"><span>' + esc(f.name) + '</span><input id="add-f' + i + '" data-col="' + i + '" type="' + f.type + '" placeholder="' + esc(f.placeholder) + '" autocomplete="off"></label>';
+      if (f.type === 'checkbox') {
+        return '<label class="field check-field"><input id="add-f' + i + '" data-col="' + i + '" type="checkbox" value="' + WATCHED_YES + '"><span>Просмотрен полностью</span></label>';
+      }
+      var extra = f.type === 'number' ? ' min="1" step="1" inputmode="numeric"' : '';
+      return '<label class="field"><span>' + esc(f.name) + '</span><input id="add-f' + i + '" data-col="' + i + '" type="' + f.type + '"' + extra + ' placeholder="' + esc(f.placeholder) + '" autocomplete="off"></label>';
     }).join('');
     var src = coverSource(sheet);
     el.addCoverBox.hidden = !src;
@@ -1172,6 +1198,21 @@
   function syncRatingBars() {
     var inputs = el.addFields.querySelectorAll('.rating-field input[data-col]');
     for (var i = 0; i < inputs.length; i++) syncRatingBar(inputs[i]);
+  }
+
+  // Отметка «просмотрен полностью» очищает и блокирует поля «Сезон» и «Серия».
+  function syncWatchedField() {
+    var cb = el.addFields.querySelector('.check-field input[type="checkbox"]');
+    if (!cb) return;
+    var sheet = getSheet(el.addSheet.value);
+    var inputs = el.addFields.querySelectorAll('input[data-col]');
+    for (var i = 0; i < inputs.length; i++) {
+      var name = sheet.columns[Number(inputs[i].getAttribute('data-col'))];
+      if (name === SEASON_NAME || name === EPISODE_NAME) {
+        inputs[i].disabled = cb.checked;
+        if (cb.checked) inputs[i].value = '';
+      }
+    }
   }
 
   async function onFindCover() {
@@ -1240,8 +1281,12 @@
     setMsg(el.addMsg, '');
     renderAddFields();
     var inputs = el.addFields.querySelectorAll('input[data-col]');
-    for (var i = 0; i < inputs.length; i++) inputs[i].value = row[i] == null ? '' : String(row[i]);
+    for (var i = 0; i < inputs.length; i++) {
+      if (inputs[i].type === 'checkbox') inputs[i].checked = String(row[i] == null ? '' : row[i]).trim() !== '';
+      else inputs[i].value = row[i] == null ? '' : String(row[i]);
+    }
     syncRatingBars();
+    syncWatchedField();
     if (!el.addCoverBox.hidden) {
       el.addCoverStatus.textContent = row[sheet.columns.length]
         ? 'Текущая обложка сохранена. Нажмите «Найти обложку», чтобы заменить её.'
@@ -1259,7 +1304,9 @@
     var sheet = getSheet(el.addSheet.value);
     var inputs = el.addFields.querySelectorAll('input[data-col]');
     var values = [];
-    for (var i = 0; i < inputs.length; i++) values[i] = inputs[i].value.trim();
+    for (var i = 0; i < inputs.length; i++) {
+      values[i] = inputs[i].type === 'checkbox' ? (inputs[i].checked ? WATCHED_YES : '') : inputs[i].value.trim();
+    }
     if (!values[0]) { setMsg(el.addMsg, 'Введите название.'); inputs[0].focus(); return; }
     var edit = state.edit;
     var oldRow = edit ? sheet.rows[edit.rowIndex] : null;
@@ -1274,6 +1321,17 @@
       var num = Number(String(row[rc]).replace(',', '.'));
       if (!isFinite(num) || num < 1 || num > 10) { setMsg(el.addMsg, 'Оценка должна быть числом от 1 до 10.'); return; }
       row[rc] = Math.round(num * 10) / 10;
+    }
+    // Сезон и серия: целые числа больше 0, если указаны.
+    var numCols = [SEASON_NAME, EPISODE_NAME];
+    for (var nc = 0; nc < numCols.length; nc++) {
+      var nIdx = sheet.columns.indexOf(numCols[nc]);
+      if (nIdx < 0 || row[nIdx] === '') continue;
+      if (!/^\d+$/.test(String(row[nIdx])) || Number(row[nIdx]) < 1) {
+        setMsg(el.addMsg, 'Сезон и серия должны быть целыми числами больше 0.');
+        return;
+      }
+      row[nIdx] = String(Number(row[nIdx]));
     }
 
     el.addSubmit.disabled = true;
@@ -1922,6 +1980,10 @@
     el.settingsFileBtn.addEventListener('click', function () { el.settingsFile.click(); });
     el.settingsFile.addEventListener('change', onSettingsFile);
     el.addSheet.addEventListener('change', renderAddFields);
+    el.addFields.addEventListener('change', function (e) {
+      var t = e.target;
+      if (t && t.matches && t.matches('.check-field input[type="checkbox"]')) syncWatchedField();
+    });
     // Клик по делению полосы ставит оценку; повторный клик по той же оценке убирает её.
     el.addFields.addEventListener('click', function (e) {
       var seg = e.target.closest('.rating-seg');

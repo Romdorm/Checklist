@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-26",
+  "updated": "2026-12-27",
   "totalRows": 546,
   "sheets": [
     {
@@ -224,11 +224,9 @@
         ["Обитель зла", 8, "covers/films/obitel-zla.jpg"],
         ["Убойные каникулы", 8, "covers/films/uboynye-kanikuly.jpg"],
         ["Обсессия", 5, "covers/films/obsessiya.jpg"],
-        ["Игра престолов", 9, "covers/films/igra-prestolov.jpg"],
         ["Коммерсант", 7, "covers/films/kommersant.jpg"],
         ["Супер Марио: Галактическое кино", 8, "covers/films/super-mario-galakticheskoe-kino.jpg"],
         ["Братья Супер Марио в кино", 8, "covers/films/bratya-super-mario-v-kino.jpg"],
-        ["Мир! Дружба! Жвачка!", 7, "covers/films/mir-druzhba-zhvachka.jpg"],
         ["Еретик", 5, "covers/films/eretik.jpg"],
         ["Субстанция", 5, "covers/films/substantsiya.jpg"],
         ["Астрал", 6, "covers/films/astral.jpg"],
@@ -244,7 +242,6 @@
         ["Достучаться до небес", 10, "covers/films/dostuchatsya-do-nebes.jpg"],
         ["Форрест Гамп", 8, "covers/films/forrest-gamp.jpg"],
         ["Человек-паук: Паутина вселенных", 9, "covers/films/chelovek-pauk-pautina-vselennyh.jpg"],
-        ["Гравити Фолз", 9, "covers/films/graviti-folz.jpg"],
         ["Дэдпул и Росомаха", 8, "covers/films/dedpul-i-rosomaha.jpg"],
         ["Желание", 7, "covers/films/zhelanie.jpg"],
         ["Сонная Лощина", 8, "covers/films/sonnaya-loschina.jpg"],
@@ -261,7 +258,6 @@
         ["Олдбой", 9, "covers/films/oldboy.jpg"],
         ["Шоу Трумана", 8, "covers/films/shou-trumana.jpg"],
         ["Донни Дарко", 7, "covers/films/donni-darko.jpg"],
-        ["Доктор Хаус", 9, "covers/films/doktor-haus.jpg"],
         ["Пипец", "", "covers/films/pipets.jpg"],
         ["Соник 3 в кино", "", "covers/films/sonik-3-v-kino.jpg"],
         ["Соник 2 в кино", "", "covers/films/sonik-2-v-kino.jpg"],
@@ -273,7 +269,6 @@
         ["Пять ночей с Фредди 2", "", "covers/films/pyat-nochey-s-freddi-2.jpg"],
         ["Холодное сердце", "", "covers/films/holodnoe-serdtse.jpg"],
         ["Ранго", "", "covers/films/rango.jpg"],
-        ["Монстры-коммандос", "", "covers/films/monstry-kommandos.jpg"],
         ["Кошмар перед Рождеством", "", "covers/films/koshmar-pered-rozhdestvom.jpg"],
         ["1+1", "", "covers/films/1-1.jpg"],
         ["Новая Земля", "", "covers/films/novaya-zemlya.jpg"],
@@ -356,7 +351,6 @@
         ["Хоббит: Битва пяти воинств", "", "covers/films/hobbit-bitva-pyati-voinstv.jpg"],
         ["Хоббит: Пустошь Смауга", "", "covers/films/hobbit-pustosh-smauga.jpg"],
         ["Хоббит: Нежданное путешествие", "", "covers/films/hobbit-nezhdannoe-puteshestvie.jpg"],
-        ["Локи", "", "covers/films/loki.jpg"],
         ["Тачки 3", "", "covers/films/tachki-3.jpg"],
         ["Тачки", "", "covers/films/tachki.jpg"],
         ["Гарри Поттер и Дары Смерти: Часть II", "", "covers/films/garri-potter-i-dary-smerti-chast-ii.jpg"],
@@ -418,11 +412,8 @@
         ["Переводчик", "", "covers/films/perevodchik.jpg"],
         ["Энканто", "", "covers/films/enkanto.jpg"],
         ["Джон Уик 4", "", "covers/films/dzhon-uik-4.jpg"],
-        ["Король и Шут", "", "covers/films/korol-i-shut.jpg"],
-        ["Конец света", "", "covers/films/konets-sveta.jpg"],
         ["Во всё тяжкое", "", "covers/films/vo-vse-tyazhkoe.jpg"],
         ["100 вещей и ничего лишнего", "", "covers/films/100-veschey-i-nichego-lishnego.jpg"],
-        ["Шерлок", "", "covers/films/sherlok.jpg"],
         ["Кожа, в которой я живу", "", "covers/films/kozha-v-kotoroy-ya-zhivu.jpg"],
         ["Гром: Трудное детство", "", "covers/films/grom-trudnoe-detstvo.jpg"],
         ["Скотт Пилигрим против всех", "", "covers/films/skott-piligrim-protiv-vseh.jpg"],
@@ -449,7 +440,6 @@
         ["Однажды в… Голливуде", "", "covers/films/odnazhdy-v-gollivude.jpg"],
         ["Дюна", "", "covers/films/dyuna.jpg"],
         ["Джентльмены", "", "covers/films/dzhentlmeny.jpg"],
-        ["Бесстыжие", "", "covers/films/besstyzhie.jpg"],
         ["Звёздные войны: Эпизод 6 – Возвращение Джедая", "", "covers/films/zvezdnye-voyny-epizod-6-vozvraschenie-dzhedaya.jpg"],
         ["Звёздные войны: Эпизод 5 – Империя наносит ответный удар", "", "covers/films/zvezdnye-voyny-epizod-5-imperiya-nanosit-otvetnyy-udar.jpg"],
         ["Звёздные войны: Эпизод 4 – Новая надежда", "", "covers/films/zvezdnye-voyny-epizod-4-novaya-nadezhda.jpg"],
@@ -463,6 +453,23 @@
         ["Брат", "", "covers/films/brat.jpg"],
         ["Брат 2", 9, "covers/films/brat-2.jpg"],
         ["Икс", 4, "covers/films/iks.jpg"]
+      ]
+    },
+    {
+      "id": "series",
+      "name": "Сериалы",
+      "columns": ["Сериал", "Сезон", "Серия", "Просмотрено", "Оценка"],
+      "rows": [
+        ["Бесстыжие", "", "", "", "", "covers/films/besstyzhie.jpg"],
+        ["Гравити Фолз", "", "", "", 9, "covers/films/graviti-folz.jpg"],
+        ["Доктор Хаус", "", "", "", 9, "covers/films/doktor-haus.jpg"],
+        ["Игра престолов", "", "", "", 9, "covers/films/igra-prestolov.jpg"],
+        ["Конец света", "", "", "", "", "covers/films/konets-sveta.jpg"],
+        ["Король и Шут", "", "", "", "", "covers/films/korol-i-shut.jpg"],
+        ["Локи", "", "", "", "", "covers/films/loki.jpg"],
+        ["Мир! Дружба! Жвачка!", "", "", "", 7, "covers/films/mir-druzhba-zhvachka.jpg"],
+        ["Монстры-коммандос", "", "", "", "", "covers/films/monstry-kommandos.jpg"],
+        ["Шерлок", "", "", "", "", "covers/films/sherlok.jpg"]
       ]
     },
     {
