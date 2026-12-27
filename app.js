@@ -1180,13 +1180,16 @@
       }
       return '<label class="field"><span>' + esc(f.name) + '</span><input id="add-f' + i + '" data-col="' + i + '" type="text" placeholder="' + esc(f.placeholder) + '" autocomplete="off"></label>';
     }
-    // Поля «Сезон» и «Серия» стоят в одной строке.
+    // «Сезон», «Серия» и «Просмотрен полностью» стоят в одной строке.
     var defs = fieldDefs(sheet);
     var parts = [];
     for (var i = 0; i < defs.length; i++) {
-      if (defs[i].type === 'number' && i + 1 < defs.length && defs[i + 1].type === 'number') {
-        parts.push('<div class="field-row">' + fieldHtml(defs[i], i) + fieldHtml(defs[i + 1], i + 1) + '</div>');
-        i++;
+      if (defs[i].type === 'number') {
+        var group = '';
+        var j = i;
+        while (j < defs.length && (defs[j].type === 'number' || defs[j].type === 'checkbox')) { group += fieldHtml(defs[j], j); j++; }
+        parts.push('<div class="field-row' + (j - i > 2 ? ' field-row-3' : '') + '">' + group + '</div>');
+        i = j - 1;
       } else {
         parts.push(fieldHtml(defs[i], i));
       }

@@ -185,11 +185,20 @@ mark { background: rgba(52, 242, 232, .28); color: inherit; border-radius: 3px; 
 .field input:focus, .field select:focus { border-color: rgba(52, 242, 232, .6); box-shadow: 0 0 0 3px rgba(52, 242, 232, .16); }
 .field input:disabled { opacity: .5; cursor: default; }
 .field.check-field { flex-direction: row; align-items: center; gap: 10px; padding: 9px 13px; border: 1px solid var(--line-2); border-radius: var(--r-m); background: rgba(8, 13, 22, .7); cursor: pointer; }
-.field.check-field input[type="checkbox"] { flex: none; order: 1; width: 18px; height: 18px; margin: 0; padding: 0; border-radius: 4px; accent-color: var(--cyan); cursor: pointer; }
-.field.check-field input[type="checkbox"]:focus { box-shadow: none; }
+.field.check-field input[type="checkbox"] { flex: none; order: 1; display: grid; place-items: center; width: 18px; height: 18px; margin: 0; padding: 0; border: 1px solid var(--line-2); border-radius: 4px; background: rgba(8, 13, 22, .7); -webkit-appearance: none; appearance: none; cursor: pointer; transition: background .15s, border-color .15s; }
+.field.check-field input[type="checkbox"]:checked { background: var(--cyan); border-color: var(--cyan); }
+.field.check-field input[type="checkbox"]:checked::after { content: ""; width: 12px; height: 12px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2305202a' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E") no-repeat center / contain; }
+.field.check-field input[type="checkbox"]:focus { box-shadow: 0 0 0 3px rgba(52, 242, 232, .3); }
 .field.check-field > span { order: 2; flex: 1; color: var(--frost); font-size: 14px; cursor: pointer; }
 /* «Сезон» и «Серия» в одной строке; число меняют свои кнопки вверх-вниз */
 .field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.field-row-3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+.field-row-3 .check-field { padding: 9px 11px; gap: 8px; }
+.field-row-3 .check-field > span { font-size: 13px; white-space: nowrap; }
+@media (max-width: 520px) {
+  .field-row-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .field-row-3 .check-field { grid-column: 1 / -1; }
+}
 .num-wrap { position: relative; display: block; }
 .num-wrap input { padding-right: 38px; -moz-appearance: textfield; appearance: textfield; }
 .num-wrap input::-webkit-outer-spin-button, .num-wrap input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
@@ -199,6 +208,9 @@ mark { background: rgba(52, 242, 232, .28); color: inherit; border-radius: 3px; 
 .num-step:hover { border-color: rgba(52, 242, 232, .6); background: rgba(52, 242, 232, .16); color: var(--frost); }
 .num-step:active { background: rgba(52, 242, 232, .3); }
 .num-wrap input:disabled + .num-steps { opacity: .45; pointer-events: none; }
+[data-theme="light"] .field.check-field { background: #fff; }
+[data-theme="light"] .field.check-field input[type="checkbox"] { background: #fff; border-color: rgba(15, 23, 42, .28); }
+[data-theme="light"] .field.check-field input[type="checkbox"]:checked { background: var(--cyan); border-color: var(--cyan); }
 [data-theme="light"] .num-step { background: rgba(15, 23, 42, .05); border-color: rgba(15, 23, 42, .18); color: #475569; }
 [data-theme="light"] .num-step:hover { background: rgba(52, 160, 200, .16); border-color: rgba(52, 160, 200, .6); color: #0f172a; }
 /* Полоса оценки от 1 до 10 в окне добавления и редактирования: цельная капсула из 10 делений */
