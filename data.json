@@ -464,7 +464,7 @@
         ["Гравити Фолз", "", "", "", 9, "covers/films/graviti-folz.jpg"],
         ["Доктор Хаус", "", "", "Да", 9, "covers/films/doktor-haus.jpg"],
         ["Игра престолов", "", "", "Да", 9, "covers/films/igra-prestolov.jpg"],
-        ["Конец света", "", "", "", "", "covers/films/konets-sveta.jpg"],
+        ["Конец света", "", "", "Да", 5, "covers/films/konets-sveta.jpg"],
         ["Король и Шут", "", "", "", "", "covers/films/korol-i-shut.jpg"],
         ["Локи", "", "", "", "", "covers/films/loki.jpg"],
         ["Мир! Дружба! Жвачка!", "", "", "", 7, "covers/films/mir-druzhba-zhvachka.jpg"],
