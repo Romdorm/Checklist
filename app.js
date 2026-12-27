@@ -1157,7 +1157,7 @@
   function renderAddFields() {
     setMsg(el.addMsg, '');
     var sheet = getSheet(el.addSheet.value);
-    el.addFields.innerHTML = fieldDefs(sheet).map(function (f, i) {
+    function fieldHtml(f, i) {
       if (f.type === 'rating') {
         var segs = '';
         for (var v = 1; v <= 10; v++) segs += '<button type="button" class="rating-seg" data-v="' + v + '" title="Оценка ' + v + '" aria-label="Оценка ' + v + '">' + v + '</button>';
@@ -1168,9 +1168,30 @@
       if (f.type === 'checkbox') {
         return '<label class="field check-field"><input id="add-f' + i + '" data-col="' + i + '" type="checkbox" value="' + WATCHED_YES + '"><span>Просмотрен полностью</span></label>';
       }
-      var extra = f.type === 'number' ? ' min="1" step="1" inputmode="numeric"' : '';
-      return '<label class="field"><span>' + esc(f.name) + '</span><input id="add-f' + i + '" data-col="' + i + '" type="' + f.type + '"' + extra + ' placeholder="' + esc(f.placeholder) + '" autocomplete="off"></label>';
-    }).join('');
+      if (f.type === 'number') {
+        var up = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>';
+        var down = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+        return '<label class="field num-field"><span>' + esc(f.name) + '</span><span class="num-wrap">' +
+          '<input id="add-f' + i + '" data-col="' + i + '" type="number" min="1" step="1" inputmode="numeric" placeholder="' + esc(f.placeholder) + '" autocomplete="off">' +
+          '<span class="num-steps">' +
+          '<button type="button" class="num-step" data-dir="1" tabindex="-1" aria-label="Увеличить" title="Больше">' + up + '</button>' +
+          '<button type="button" class="num-step" data-dir="-1" tabindex="-1" aria-label="Уменьшить" title="Меньше">' + down + '</button>' +
+          '</span></span></label>';
+      }
+      return '<label class="field"><span>' + esc(f.name) + '</span><input id="add-f' + i + '" data-col="' + i + '" type="text" placeholder="' + esc(f.placeholder) + '" autocomplete="off"></label>';
+    }
+    // Поля «Сезон» и «Серия» стоят в одной строке.
+    var defs = fieldDefs(sheet);
+    var parts = [];
+    for (var i = 0; i < defs.length; i++) {
+      if (defs[i].type === 'number' && i + 1 < defs.length && defs[i + 1].type === 'number') {
+        parts.push('<div class="field-row">' + fieldHtml(defs[i], i) + fieldHtml(defs[i + 1], i + 1) + '</div>');
+        i++;
+      } else {
+        parts.push(fieldHtml(defs[i], i));
+      }
+    }
+    el.addFields.innerHTML = parts.join('');
     var src = coverSource(sheet);
     el.addCoverBox.hidden = !src;
     el.addCoverLabel.textContent = src === 'kp' ? 'Обложка (Kinopoisk)' : src === 'shikimori' ? 'Обложка (Shikimori)' : src === 'openlibrary' ? 'Обложка (Open Library)' : 'Обложка (RAWG)';
@@ -1986,6 +2007,19 @@
     });
     // Клик по делению полосы ставит оценку; повторный клик по той же оценке убирает её.
     el.addFields.addEventListener('click', function (e) {
+      // Кнопки «вверх» и «вниз» меняют число на 1, минимум 1.
+      var step = e.target.closest('.num-step');
+      if (step) {
+        var wrap = step.closest('.num-wrap');
+        var numInput = wrap ? wrap.querySelector('input') : null;
+        if (!numInput || numInput.disabled) return;
+        var cur = parseInt(numInput.value, 10);
+        var dir = Number(step.getAttribute('data-dir'));
+        if (!isFinite(cur) || cur < 1) cur = dir > 0 ? 0 : 2;
+        numInput.value = String(Math.max(1, cur + dir));
+        numInput.dispatchEvent(new Event('input', { bubbles: true }));
+        return;
+      }
       var seg = e.target.closest('.rating-seg');
       if (!seg) return;
       var field = seg.closest('.rating-field');

@@ -188,6 +188,19 @@ mark { background: rgba(52, 242, 232, .28); color: inherit; border-radius: 3px; 
 .field.check-field input[type="checkbox"] { flex: none; order: 1; width: 18px; height: 18px; margin: 0; padding: 0; border-radius: 4px; accent-color: var(--cyan); cursor: pointer; }
 .field.check-field input[type="checkbox"]:focus { box-shadow: none; }
 .field.check-field > span { order: 2; flex: 1; color: var(--frost); font-size: 14px; cursor: pointer; }
+/* «Сезон» и «Серия» в одной строке; число меняют свои кнопки вверх-вниз */
+.field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.num-wrap { position: relative; display: block; }
+.num-wrap input { padding-right: 38px; -moz-appearance: textfield; appearance: textfield; }
+.num-wrap input::-webkit-outer-spin-button, .num-wrap input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.num-steps { position: absolute; top: 50%; right: 5px; display: flex; flex-direction: column; gap: 2px; transform: translateY(-50%); }
+.num-step { display: grid; place-items: center; width: 26px; height: 16px; padding: 0; border: 1px solid var(--line-2); border-radius: 5px; background: rgba(var(--fg-rgb), .07); color: var(--muted); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.num-step svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.num-step:hover { border-color: rgba(52, 242, 232, .6); background: rgba(52, 242, 232, .16); color: var(--frost); }
+.num-step:active { background: rgba(52, 242, 232, .3); }
+.num-wrap input:disabled + .num-steps { opacity: .45; pointer-events: none; }
+[data-theme="light"] .num-step { background: rgba(15, 23, 42, .05); border-color: rgba(15, 23, 42, .18); color: #475569; }
+[data-theme="light"] .num-step:hover { background: rgba(52, 160, 200, .16); border-color: rgba(52, 160, 200, .6); color: #0f172a; }
 /* Полоса оценки от 1 до 10 в окне добавления и редактирования: цельная капсула из 10 делений */
 .rating-bar { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 0; height: 38px; border: 1px solid rgba(var(--fg-rgb), .26); border-radius: 999px; background: rgba(8, 13, 22, .7); overflow: hidden; }
 .rating-seg { height: 100%; min-width: 0; padding: 0; border: 0; border-left: 1px solid rgba(var(--fg-rgb), .22); border-radius: 0; background: transparent; color: var(--muted); font: 600 12px/1 Figtree, sans-serif; cursor: pointer; transition: background .15s, color .15s; }
