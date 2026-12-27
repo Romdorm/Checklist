@@ -469,7 +469,7 @@
         ["Локи", "", "", "", "", "covers/films/loki.jpg"],
         ["Мир! Дружба! Жвачка!", "", "", "Да", 7, "covers/films/mir-druzhba-zhvachka.jpg"],
         ["Монстры-коммандос", "", "", "", "", "covers/films/monstry-kommandos.jpg"],
-        ["Шерлок", "", "", "", "", "covers/films/sherlok.jpg"]
+        ["Шерлок", "", "", "Да", "", "covers/films/sherlok.jpg"]
       ]
     },
     {
