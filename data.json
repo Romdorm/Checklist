@@ -463,7 +463,7 @@
         ["Бесстыжие", "", "", "Да", 8, "covers/films/besstyzhie.jpg"],
         ["Гравити Фолз", "", "", "", 9, "covers/films/graviti-folz.jpg"],
         ["Доктор Хаус", "", "", "Да", 9, "covers/films/doktor-haus.jpg"],
-        ["Игра престолов", "", "", "", 9, "covers/films/igra-prestolov.jpg"],
+        ["Игра престолов", "", "", "Да", 9, "covers/films/igra-prestolov.jpg"],
         ["Конец света", "", "", "", "", "covers/films/konets-sveta.jpg"],
         ["Король и Шут", "", "", "", "", "covers/films/korol-i-shut.jpg"],
         ["Локи", "", "", "", "", "covers/films/loki.jpg"],
