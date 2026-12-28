@@ -11,7 +11,6 @@
   --line: rgba(var(--fg-rgb), .10);
   --line-2: rgba(var(--fg-rgb), .18);
   --glass: rgba(var(--fg-rgb), .06);
-  --r-s: 6px;
   --r-m: 10px;
   --r-l: 14px;
   --wrap: 1400px;

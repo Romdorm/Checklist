@@ -25,7 +25,6 @@
     sortSelect: document.getElementById('sort-select'),
     sortDir: document.getElementById('sort-dir'),
     cards: document.getElementById('cards'),
-    cardsWrap: document.getElementById('cards-wrap'),
     loading: document.getElementById('loading'),
     empty: document.getElementById('empty'),
     reset: document.getElementById('reset-filters'),
