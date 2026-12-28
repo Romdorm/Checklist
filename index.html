@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=28">
+  <link rel="stylesheet" href="styles.css?v=29">
 </head>
 <body>
   <div class="upload-bar" id="upload-bar" hidden aria-hidden="true"></div>
@@ -43,7 +43,6 @@
         </button>
       </div>
     </div>
-    <canvas class="game-alien" id="play-btn" width="64" height="32" aria-label="Играть в Space Invaders" title="Space Invaders" tabindex="0"></canvas>
   </header>
 
   <main id="table">
@@ -171,31 +170,6 @@
     </form>
   </dialog>
 
-  <dialog class="modal game-modal" id="game-dialog" aria-labelledby="game-title">
-    <div class="modal-body game-body">
-      <header class="modal-head">
-        <h2 id="game-title">Space Invaders</h2>
-        <button class="modal-x" type="button" data-close aria-label="Закрыть">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-        </button>
-      </header>
-      <div class="game-shell">
-        <canvas id="game-canvas" width="224" height="256" aria-label="Экран игры Space Invaders"></canvas>
-      </div>
-      <div class="game-controls">
-        <div class="game-pad">
-          <button type="button" class="btn ghost small" data-game-key="left" aria-label="Влево">←</button>
-          <button type="button" class="btn ghost small" data-game-key="right" aria-label="Вправо">→</button>
-          <button type="button" class="btn ghost small" data-game-key="fire">Огонь</button>
-        </div>
-        <div class="game-pad">
-          <button type="button" class="btn primary small" data-game-key="start1">Старт</button>
-        </div>
-      </div>
-      <p class="modal-note">Клавиши: ← → или A D — движение, Пробел — огонь и старт, Enter — старт. Esc — закрыть.</p>
-    </div>
-  </dialog>
-
   <div class="cover-preview" id="cover-preview" aria-hidden="true" hidden>
     <img id="cover-preview-img" alt="">
   </div>
@@ -205,7 +179,6 @@
     <button class="toast-undo" id="toast-undo" type="button" hidden>Отменить</button>
   </div>
 
-  <script src="invaders.js?v=8" defer></script>
-  <script src="app.js?v=48" defer></script>
+  <script src="app.js?v=49" defer></script>
 </body>
 </html>

@@ -68,10 +68,7 @@
     toastUndo: document.getElementById('toast-undo'),
     coverPreview: document.getElementById('cover-preview'),
     coverPreviewImg: document.getElementById('cover-preview-img'),
-    uploadBar: document.getElementById('upload-bar'),
-    playBtn: document.getElementById('play-btn'),
-    gameDialog: document.getElementById('game-dialog'),
-    gameCanvas: document.getElementById('game-canvas')
+    uploadBar: document.getElementById('upload-bar')
   };
 
   function esc(value) {
@@ -500,11 +497,6 @@
       btn.setAttribute('aria-selected', btn.getAttribute('data-view') === state.view ? 'true' : 'false');
     });
 
-    // Ждём, пока браузер пересчитает layout после вставки HTML.
-    requestAnimationFrame(function () {
-      requestAnimationFrame(positionGameAlien);
-    });
-
     // Счётчики.
     el.count.textContent = q || state.sortCol !== 0 || state.sortDir !== 'asc'
       ? 'Показано ' + count + ' из ' + total
@@ -903,7 +895,7 @@
 
   // --- Обложки для новых записей ---
   function coverSource(sheet) {
-    if (sheet.id === 'films') return 'kp';
+    if (sheet.id === 'films' || sheet.id === 'series') return 'kp';
     if (sheet.id === 'anime') return 'shikimori';
     if (sheet.id === 'books') return 'openlibrary';
     if (sheet.id === 'pc' || sheet.id === 'console' || sheet.id === 'mobile') return 'rawg';
@@ -1752,118 +1744,6 @@
     });
   }
 
-  // Игра Space Invaders: эмулятор запускается по кнопке и работает, пока окно открыто.
-  function drawGameAlien() {
-    var canvas = el.playBtn;
-    if (!canvas || !canvas.getContext) return;
-    var ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    var bytes = [0x00,0x00,0x00,0x78,0x1D,0xBE,0x6C,0x3C,0x3C,0x3C,0x6C,0xBE,0x1D,0x78,0x00,0x00];
-    ctx.fillStyle = '#fff';
-    var scale = 4;
-    for (var r = 0; r < bytes.length; r++) {
-      var byte = bytes[r];
-      for (var c = 0; c < 8; c++) {
-        if ((byte >> c) & 1) ctx.fillRect(r * scale, (7 - c) * scale, scale, scale);
-      }
-    }
-  }
-
-    function positionGameAlien() {
-    var alien = el.playBtn;
-    var wrap = document.getElementById('top');
-    if (!alien || !wrap) return;
-
-    var wrapRect = wrap.getBoundingClientRect();
-    if (!wrapRect.width || !wrapRect.height) {
-      alien.style.display = 'none';
-      return;
-    }
-    alien.style.display = '';
-
-    var aw = 64;
-    var ah = 32;
-    alien.style.width = aw + 'px';
-    alien.style.height = ah + 'px';
-
-    // Не перекрываем бренд и элементы управления: ищем свободный промежуток между ними.
-    var brand = wrap.querySelector('.brand');
-    var actions = wrap.querySelector('.top-actions');
-    var brandRect = brand ? brand.getBoundingClientRect() : null;
-    var actionsRect = actions ? actions.getBoundingClientRect() : null;
-    var leftBound = brandRect ? (brandRect.right - wrapRect.left + 8) : 8;
-    var rightBound = actionsRect ? (actionsRect.left - wrapRect.left - aw - 8) : (wrapRect.width - aw - 8);
-    if (rightBound < leftBound) {
-      alien.style.display = 'none';
-      return;
-    }
-    var maxX = Math.max(0, rightBound - leftBound);
-    var maxY = Math.max(0, wrapRect.height - ah);
-    var x = leftBound + Math.floor(Math.random() * (maxX + 1));
-    var y = Math.floor(Math.random() * (maxY + 1));
-
-    alien.style.left = Math.round(x) + 'px';
-    alien.style.top = Math.round(y) + 'px';
-  }
-
-  function bindGame() {
-    if (!el.gameDialog || !el.playBtn || !el.gameCanvas || !window.SpaceInvaders) return;
-    var game = null;
-    var keyMap = {
-      ArrowLeft: 'left', KeyA: 'left',
-      ArrowRight: 'right', KeyD: 'right',
-      Space: 'fire', ArrowUp: 'fire', KeyW: 'fire',
-      Enter: 'start1', Digit1: 'start1'
-    };
-    function ensure() {
-      if (!game) {
-        game = window.SpaceInvaders.create(el.gameCanvas);
-        el.gameDialog._game = game;
-      }
-      return game;
-    }
-    el.playBtn.addEventListener('click', function () {
-      ensure().start();
-      el.gameDialog.showModal();
-    });
-    bindDialogClose(el.gameDialog);
-    el.gameDialog.addEventListener('close', function () {
-      if (game) game.stop();
-    });
-    el.gameDialog.addEventListener('keydown', function (e) {
-      var key = keyMap[e.code];
-      if (!key) return;
-      e.preventDefault();
-      if (e.repeat) return;
-      ensure().setKey(key, true);
-    });
-    el.gameDialog.addEventListener('keyup', function (e) {
-      var key = keyMap[e.code];
-      if (!key || key === 'coin') return;
-      e.preventDefault();
-      if (game) game.setKey(key, false);
-    });
-    window.addEventListener('blur', function () {
-      if (!game) return;
-      ['left', 'right', 'fire', 'start1'].forEach(function (k) { game.setKey(k, false); });
-    });
-    Array.prototype.forEach.call(el.gameDialog.querySelectorAll('[data-game-key]'), function (btn) {
-      var key = btn.getAttribute('data-game-key');
-      function down(e) {
-        e.preventDefault();
-        ensure().setKey(key, true);
-      }
-      function up() {
-        if (key !== 'coin' && game) game.setKey(key, false);
-      }
-      btn.addEventListener('pointerdown', down);
-      btn.addEventListener('pointerup', up);
-      btn.addEventListener('pointercancel', up);
-      btn.addEventListener('pointerleave', up);
-      btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    });
-  }
-
   function bindEvents() {
     state.view = storeGet(STORE.view) === 'table' ? 'table' : 'cards';
     applyTheme(currentTheme());
@@ -1994,11 +1874,6 @@
     el.settingsBtn.addEventListener('click', openSettings);
     bindDialogClose(el.settingsDialog);
     bindDialogClose(el.addDialog);
-    bindGame();
-    drawGameAlien();
-    window.addEventListener('resize', function () {
-      requestAnimationFrame(positionGameAlien);
-    });
     el.settingsForm.addEventListener('submit', saveSettings);
     el.settingsClear.addEventListener('click', clearSettings);
     el.settingsFileBtn.addEventListener('click', function () { el.settingsFile.click(); });
