@@ -13,7 +13,8 @@
     coverCache: {},
     addCover: null,
     edit: null,
-    pendingEdit: null
+    pendingEdit: null,
+    recs: { status: 'idle', items: [], notes: [], error: '', sig: '' }
   };
 
   var collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
@@ -67,8 +68,10 @@
     toastUndo: document.getElementById('toast-undo'),
     coverPreview: document.getElementById('cover-preview'),
     coverPreviewImg: document.getElementById('cover-preview-img'),
-    uploadBar: document.getElementById('upload-bar')
+    uploadBar: document.getElementById('upload-bar'),
+    recsNote: document.getElementById('recs-note')
   };
+  el.sortBox = el.sortSelect.closest('.toolbar-right');
 
   function esc(value) {
     return String(value).replace(/[&<>"']/g, function (ch) {
@@ -136,6 +139,8 @@
 
   // Вкладка «Всё» показывает записи всех листов вместе.
   var ALL_ID = 'all';
+  // Вкладка «Рекомендации» показывает похожие записи, которых нет в коллекции.
+  var RECS_ID = 'recs';
 
   function sheetById(id) {
     return state.data.sheets.find(function (s) { return s.id === id; }) || null;
@@ -335,14 +340,19 @@
       tabs.push('<button class="tab" type="button" role="tab" id="tab-' + sheet.id + '" aria-selected="' + (sheet.id === state.sheetId) + '" aria-controls="cards" data-sheet="' + sheet.id + '">' +
         esc(sheet.name) + '<span class="n">' + sheet.rows.length + '</span></button>');
     });
+    var recsCount = state.recs.status === 'ready' ? state.recs.items.length : 0;
+    tabs.push('<button class="tab" type="button" role="tab" id="tab-' + RECS_ID + '" aria-selected="' + (state.sheetId === RECS_ID) + '" aria-controls="cards" data-sheet="' + RECS_ID + '">Рекомендации' + (recsCount ? '<span class="n">' + recsCount + '</span>' : '') + '</button>');
     el.tabs.innerHTML = tabs.join('');
   }
 
   function renderSortSelect(sheet) {
     var options = ['<option value="">Без сортировки</option>'];
-    if (sheet.id === ALL_ID) {
+    var isRecs = sheet.id === RECS_ID;
+    // Для рекомендаций сортировка не нужна.
+    el.sortBox.hidden = isRecs;
+    if (!isRecs && sheet.id === ALL_ID) {
       options.push('<option value="0">Название</option>');
-    } else {
+    } else if (!isRecs) {
       sheet.columns.forEach(function (name, i) {
         options.push('<option value="' + i + '">' + esc(name) + '</option>');
       });
@@ -461,6 +471,9 @@
 
   function renderView() {
     var q = state.query.trim();
+    if (state.sheetId === RECS_ID) { renderRecsView(); return; }
+    el.loading.hidden = true;
+    el.recsNote.hidden = true;
     var isTable = state.view === 'table';
     var all = state.sheetId === ALL_ID;
     var count, total, title;
@@ -505,10 +518,11 @@
   }
 
   function selectSheet(id) {
-    var sheet = id === ALL_ID ? { id: ALL_ID } : getSheet(id);
+    var sheet = id === ALL_ID || id === RECS_ID ? { id: id } : getSheet(id);
     state.sheetId = sheet.id;
-    state.sortCol = 0;
+    state.sortCol = sheet.id === RECS_ID ? null : 0;
     state.sortDir = 'asc';
+    el.search.placeholder = sheet.id === RECS_ID ? 'Поиск по рекомендациям…' : 'Поиск по таблице…';
     try { history.replaceState(null, '', '#' + sheet.id); } catch (e) { /* file:// может запрещать */ }
     renderTabs();
     renderSortSelect(sheet);
@@ -1691,6 +1705,410 @@
     toast('Ключи удалены из браузера.');
   }
 
+  // ---------- Рекомендации: похожие фильмы, сериалы, аниме и игры ----------
+
+  // Листы, для которых подбираются рекомендации, и источник похожего.
+  var RECS_SOURCES = { films: 'kp', series: 'kp', anime: 'shiki', pc: 'rawg', console: 'rawg', mobile: 'rawg' };
+  var RECS_CACHE_KEY = 'collection.recs';
+  var RECS_LIMIT = 36;
+
+  function recsNorm(value) {
+    return String(value == null ? '' : value).toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]+/g, ' ').trim();
+  }
+
+  // Франшиза: первое слово названия (все части «Атаки титанов» дают одну основу).
+  function recsFranchise(title) {
+    var words = recsNorm(title).split(' ');
+    return words[0] || '';
+  }
+
+  // Выбор записи из результатов поиска: точное совпадение, затем начало названия, затем первая.
+  function recsPick(list, title, fields) {
+    var t = recsNorm(title);
+    var i, k, name;
+    for (i = 0; i < list.length; i++) {
+      for (k = 0; k < fields.length; k++) {
+        if (recsNorm(list[i][fields[k]]) === t) return list[i];
+      }
+    }
+    for (i = 0; i < list.length; i++) {
+      for (k = 0; k < fields.length; k++) {
+        name = recsNorm(list[i][fields[k]]);
+        if (name && (name.indexOf(t) === 0 || t.indexOf(name) === 0)) return list[i];
+      }
+    }
+    return list[0] || null;
+  }
+
+  // Подпись набора данных: при изменении коллекции рекомендации пересчитываются.
+  function recsSignature() {
+    var parts = [];
+    state.data.sheets.forEach(function (sheet) {
+      if (!RECS_SOURCES[sheet.id]) return;
+      var rc = ratingCol(sheet);
+      sheet.rows.forEach(function (row) {
+        parts.push(sheet.id + '|' + formatCell(row[0]) + '|' + (rc >= 0 ? formatCell(row[rc]) : ''));
+      });
+    });
+    return String(hashText(parts.join('\n')));
+  }
+
+  // Названия, которые уже есть в коллекции.
+  function recsExisting() {
+    var map = {};
+    state.data.sheets.forEach(function (sheet) {
+      sheet.rows.forEach(function (row) { map[recsNorm(row[0])] = true; });
+    });
+    return map;
+  }
+
+  // Что берём за основу: фильмы, сериалы и аниме с высокой оценкой, игры — с оценкой и последние добавленные.
+  function recsBuildSeeds() {
+    var seeds = [];
+    var seenPerSheet = {};
+    function push(sheetId, title) {
+      var key = recsFranchise(title);
+      if (!key) return;
+      seenPerSheet[sheetId] = seenPerSheet[sheetId] || {};
+      if (seenPerSheet[sheetId][key]) return;
+      seenPerSheet[sheetId][key] = true;
+      seeds.push({ sheetId: sheetId, title: title, src: RECS_SOURCES[sheetId] });
+    }
+    // Лучшие по оценке: одна франшиза даёт одну основу.
+    function rated(sheetId, min, limit) {
+      var sheet = sheetById(sheetId);
+      if (!sheet) return;
+      var rc = ratingCol(sheet);
+      if (rc < 0) return;
+      var list = [];
+      sheet.rows.forEach(function (row, idx) {
+        var v = Number(String(row[rc]).replace(',', '.'));
+        if (row[rc] !== '' && row[rc] != null && isFinite(v) && v >= min) list.push({ title: formatCell(row[0]), v: v, idx: idx });
+      });
+      list.sort(function (a, b) { return b.v - a.v || a.idx - b.idx; });
+      for (var i = 0, n = 0; i < list.length && n < limit; i++) {
+        var before = seeds.length;
+        push(sheetId, list[i].title);
+        if (seeds.length > before) n++;
+      }
+    }
+    rated('films', 8, 4);
+    rated('series', 7, 4);
+    rated('anime', 9, 4);
+    // Игры: сначала с оценкой, затем последние добавленные.
+    function games(sheetId, limit) {
+      var sheet = sheetById(sheetId);
+      if (!sheet) return;
+      var rc = ratingCol(sheet);
+      var picked = [];
+      var rows = sheet.rows;
+      if (rc >= 0) {
+        var top = [];
+        rows.forEach(function (row, idx) {
+          var v = Number(String(row[rc]).replace(',', '.'));
+          if (row[rc] !== '' && row[rc] != null && isFinite(v) && v >= 7) top.push({ title: formatCell(row[0]), v: v, idx: idx });
+        });
+        top.sort(function (a, b) { return b.v - a.v || a.idx - b.idx; });
+        picked = top.slice(0, limit).map(function (x) { return x.title; });
+      }
+      for (var i = rows.length - 1; i >= 0 && picked.length < limit; i--) {
+        var title = formatCell(rows[i][0]);
+        if (picked.indexOf(title) === -1) picked.push(title);
+      }
+      picked.forEach(function (title) { push(sheetId, title); });
+    }
+    games('pc', 3);
+    games('console', 1);
+    games('mobile', 1);
+    return seeds;
+  }
+
+  function recsUserError(message) {
+    var err = new Error(message);
+    err.userMessage = true;
+    return err;
+  }
+
+  function recsKpError(status) {
+    if (status === 401) return 'Ключ Kinopoisk API не подошёл.';
+    if (status === 429) return 'Лимит запросов Kinopoisk API. Попробуйте позже.';
+    return 'Kinopoisk API: ошибка ' + status + '.';
+  }
+
+  // Похожие фильмы и сериалы из Kinopoisk.
+  async function recsKpFor(kpKey, seed) {
+    var headers = { 'X-API-KEY': kpKey, accept: 'application/json' };
+    var res = await fetch(KP_API + '/v2.1/films/search-by-keyword?keyword=' + encodeURIComponent(seed.title) + '&page=1', { headers: headers });
+    if (!res.ok) throw recsUserError(recsKpError(res.status));
+    var j = await res.json();
+    var pick = recsPick(j.films || [], seed.title, ['nameRu', 'nameEn', 'nameOriginal']);
+    if (!pick) return [];
+    var res2 = await fetch(KP_API + '/v2.2/films/' + pick.filmId + '/similars', { headers: headers });
+    if (!res2.ok) throw recsUserError(recsKpError(res2.status));
+    var j2 = await res2.json();
+    return (j2.items || []).map(function (f) {
+      var raw = f.posterUrlPreview || f.posterUrl || '';
+      return {
+        title: f.nameRu || f.nameEn || f.nameOriginal || '',
+        kind: seed.sheetId === 'series' ? 'series' : 'films',
+        kindLabel: seed.sheetId === 'series' ? 'Сериал' : 'Фильм',
+        score: '',
+        source: 'Kinopoisk',
+        img: raw ? proxied(raw, 320) : '',
+        seed: seed.title
+      };
+    });
+  }
+
+  // Запрос с повтором, если сервис просит подождать (HTTP 429).
+  async function recsFetch(url) {
+    for (var attempt = 1; ; attempt++) {
+      var res = await fetch(url);
+      if (res.status === 429 && attempt < 4) {
+        await new Promise(function (resolve) { setTimeout(resolve, 1000 * attempt); });
+        continue;
+      }
+      return res;
+    }
+  }
+
+  // Похожие аниме из Shikimori.
+  async function recsShikiFor(seed) {
+    var res = await recsFetch('https://shikimori.io/api/animes?search=' + encodeURIComponent(seed.title) + '&limit=10');
+    if (res.status === 429) throw recsUserError('Shikimori: слишком много запросов. Попробуйте позже.');
+    if (!res.ok) throw recsUserError('Shikimori API: ошибка ' + res.status + '.');
+    var list = await res.json();
+    var pick = recsPick(Array.isArray(list) ? list : [], seed.title, ['russian', 'name']);
+    if (!pick) return [];
+    var res2 = await recsFetch('https://shikimori.io/api/animes/' + pick.id + '/similar');
+    if (!res2.ok) throw recsUserError('Shikimori API: ошибка ' + res2.status + '.');
+    var similar = await res2.json();
+    // Слабые по оценке похожие не показываем.
+    return (Array.isArray(similar) ? similar : []).filter(function (a) {
+      return !a.score || Number(a.score) >= 6.5;
+    }).map(function (a) {
+      var path = a.image && (a.image.preview || a.image.original) ? (a.image.preview || a.image.original) : '';
+      return {
+        title: a.russian || a.name || '',
+        kind: 'anime',
+        kindLabel: 'Аниме',
+        score: a.score || '',
+        source: 'Shikimori',
+        img: path ? proxied('https://shikimori.io' + path, 240) : '',
+        seed: seed.title
+      };
+    });
+  }
+
+  // Похожие игры из RAWG: тот же жанр, лучшие по оценке.
+  async function recsRawgFor(rawgKey, seed) {
+    var keyQ = 'key=' + encodeURIComponent(rawgKey);
+    var res = await fetch(RAWG_API + '/games?' + keyQ + '&search=' + encodeURIComponent(seed.title) + '&page_size=5');
+    if (res.status === 401 || res.status === 403) throw recsUserError('Ключ RAWG API не подошёл.');
+    if (res.status === 429) throw recsUserError('Лимит запросов RAWG API. Попробуйте позже.');
+    if (!res.ok) throw recsUserError('RAWG API: ошибка ' + res.status + '.');
+    var j = await res.json();
+    var pick = recsPick(j.results || [], seed.title, ['name', 'name_original']);
+    if (!pick) return [];
+    var genres = (pick.genres || []).map(function (g) { return g.id; }).slice(0, 2);
+    if (!genres.length) return [];
+    var res2 = await fetch(RAWG_API + '/games?' + keyQ + '&genres=' + genres.join(',') + '&ordering=-rating&page_size=20');
+    if (!res2.ok) return [];
+    var j2 = await res2.json();
+    return (j2.results || []).filter(function (g) {
+      return g.id !== pick.id && g.background_image && g.name;
+    }).map(function (g) {
+      return {
+        title: g.name,
+        kind: 'game',
+        kindLabel: 'Игра',
+        // Оценка RAWG от 0 до 5 — переводим в привычную шкалу от 1 до 10.
+        score: g.rating ? String(Math.round(g.rating * 20) / 10) : '',
+        source: 'RAWG',
+        img: rawgResize(g.background_image),
+        seed: seed.title
+      };
+    });
+  }
+
+  // Не больше limit одновременных задач.
+  async function recsMapLimited(list, limit, fn) {
+    var results = new Array(list.length);
+    var next = 0;
+    async function worker() {
+      while (next < list.length) {
+        var idx = next++;
+        results[idx] = await fn(list[idx], idx);
+      }
+    }
+    var workers = [];
+    for (var w = 0; w < Math.min(limit, list.length); w++) workers.push(worker());
+    await Promise.all(workers);
+    return results;
+  }
+
+  async function recsSource(seeds, fn, notes, label, limit) {
+    var errMsg = '';
+    var results = await recsMapLimited(seeds, limit || 2, async function (seed) {
+      try {
+        return (await fn(seed)) || [];
+      } catch (e) {
+        if (!errMsg) errMsg = (e && e.userMessage) ? e.message : label + ': ' + ((e && e.message) || 'ошибка') + '.';
+        return [];
+      }
+    });
+    if (errMsg) notes.push(errMsg);
+    return seeds.map(function (seed, i) { return { items: results[i] || [] }; });
+  }
+
+  async function recsBuild() {
+    var seeds = recsBuildSeeds();
+    var existing = recsExisting();
+    var notes = [];
+    var jobs = [];
+    var kpSeeds = seeds.filter(function (s) { return s.src === 'kp'; });
+    var shikiSeeds = seeds.filter(function (s) { return s.src === 'shiki'; });
+    var rawgSeeds = seeds.filter(function (s) { return s.src === 'rawg'; });
+    if (kpSeeds.length) {
+      var kpKey = storeGet(STORE.kp);
+      if (!kpKey) notes.push('Фильмы и сериалы: укажите ключ Kinopoisk API в настройках.');
+      else jobs.push(recsSource(kpSeeds, function (seed) { return recsKpFor(kpKey, seed); }, notes, 'Kinopoisk API'));
+    }
+    if (shikiSeeds.length) jobs.push(recsSource(shikiSeeds, recsShikiFor, notes, 'Shikimori API', 1));
+    if (rawgSeeds.length) {
+      var rawgKey = storeGet(STORE.rawg);
+      if (!rawgKey) notes.push('Игры: укажите ключ RAWG API в настройках.');
+      else jobs.push(recsSource(rawgSeeds, function (seed) { return recsRawgFor(rawgKey, seed); }, notes, 'RAWG API'));
+    }
+    var groupsList = await Promise.all(jobs);
+    var items = [];
+    var seen = {};
+    var maxIdx = 0;
+    groupsList.forEach(function (g) { if (g.length > maxIdx) maxIdx = g.length; });
+    // По кругу: по 3 записи от каждой основы, источники чередуются.
+    for (var gi = 0; gi < maxIdx && items.length < RECS_LIMIT; gi++) {
+      for (var bi = 0; bi < groupsList.length && items.length < RECS_LIMIT; bi++) {
+        var grp = groupsList[bi][gi];
+        if (!grp) continue;
+        var taken = 0;
+        for (var ii = 0; ii < grp.items.length && taken < 3 && items.length < RECS_LIMIT; ii++) {
+          var it = grp.items[ii];
+          var key = recsNorm(it.title);
+          if (!key || seen[key] || existing[key]) continue;
+          seen[key] = true;
+          taken++;
+          items.push(it);
+        }
+      }
+    }
+    return { items: items, notes: notes };
+  }
+
+  function recsReadCache(sig) {
+    try {
+      var raw = localStorage.getItem(RECS_CACHE_KEY);
+      var obj = raw ? JSON.parse(raw) : null;
+      if (!obj || obj.sig !== sig || !Array.isArray(obj.items)) return null;
+      if (Date.now() - (obj.t || 0) > 3 * 24 * 60 * 60 * 1000) return null;
+      return obj;
+    } catch (e) { return null; }
+  }
+
+  function recsWriteCache(sig, res) {
+    try {
+      localStorage.setItem(RECS_CACHE_KEY, JSON.stringify({ sig: sig, t: Date.now(), items: res.items, notes: res.notes || [] }));
+    } catch (e) { /* место кончилось — не страшно */ }
+  }
+
+  async function loadRecs(sig) {
+    state.recs = { status: 'loading', items: [], notes: [], error: '', sig: sig };
+    renderTabs();
+    var cached = recsReadCache(sig);
+    if (cached) {
+      state.recs = { status: 'ready', items: cached.items, notes: cached.notes || [], error: '', sig: sig };
+      renderTabs();
+      if (state.sheetId === RECS_ID) renderView();
+      return;
+    }
+    try {
+      var res = await recsBuild();
+      recsWriteCache(sig, res);
+      state.recs = { status: 'ready', items: res.items, notes: res.notes || [], error: '', sig: sig };
+    } catch (e) {
+      state.recs = { status: 'error', items: [], notes: [], error: friendlyError(e, 'ошибка'), sig: sig };
+    }
+    renderTabs();
+    if (state.sheetId === RECS_ID) renderView();
+  }
+
+  function recsCardHtml(it, query) {
+    var suffix = it.kind === 'films' ? ' фильм' : it.kind === 'series' ? ' сериал' : it.kind === 'anime' ? ' аниме' : ' игра';
+    var href = 'https://www.google.com/search?q=' + encodeURIComponent(it.title + suffix);
+    var palette = coverPalettes[hashText(it.title) % coverPalettes.length];
+    var art = it.img
+      ? '<img class="cover" src="' + esc(it.img) + '" alt="" loading="lazy" decoding="async">'
+      : '<span class="mono" aria-hidden="true">' + esc(monogram(it.title)) + '</span>';
+    var artStyle = it.img ? '' : ' style="background:linear-gradient(145deg,' + palette.join(',') + ')"';
+    var chips = [];
+    if (it.score !== '' && it.score != null) chips.push(ratingChipHtml(it.score));
+    chips.push('<span class="chip rec-src">' + esc(it.source) + '</span>');
+    chips.push('<span class="chip">' + esc(it.kindLabel) + '</span>');
+    return '<a class="card rec-card" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" title="Найти в Google: ' + esc(it.title) + '">' +
+      '<div class="card-art"' + artStyle + '>' + art +
+        '<div class="chips">' + chips.join('') + '</div>' +
+      '</div>' +
+      '<h2 class="card-title">' + highlight(it.title, query) + '</h2>' +
+      '<p class="card-sub">Похоже на: «' + highlight(it.seed, query) + '»</p>' +
+    '</a>';
+  }
+
+  function renderRecsView() {
+    var sig = recsSignature();
+    var st = state.recs;
+    if (st.status === 'idle' || (st.status === 'ready' && st.sig !== sig)) {
+      loadRecs(sig);
+      st = state.recs;
+    }
+    el.tableWrap.hidden = true;
+    el.viewBtns.forEach(function (btn) {
+      btn.setAttribute('aria-selected', btn.getAttribute('data-view') === state.view ? 'true' : 'false');
+    });
+    document.title = 'Рекомендации — Моя Коллекция';
+    if (st.status !== 'ready') {
+      el.cards.hidden = true;
+      el.cards.innerHTML = '';
+      el.empty.hidden = true;
+      el.recsNote.hidden = true;
+      el.count.textContent = '';
+      el.loading.hidden = false;
+      if (st.status === 'error') {
+        el.loading.innerHTML = esc('Не удалось подобрать рекомендации: ' + st.error + '.') + ' <button type="button" class="btn small" id="recs-retry">Повторить</button>';
+      } else {
+        el.loading.textContent = 'Подбираем похожее…';
+      }
+      return;
+    }
+    el.loading.hidden = true;
+    var q = state.query.trim();
+    var variants = queryVariants(q);
+    var items = st.items;
+    if (variants.length) {
+      items = items.filter(function (it) {
+        return matchesQuery(it.title, variants) || matchesQuery(it.seed, variants) || matchesQuery(it.source, variants) || matchesQuery(it.kindLabel, variants);
+      });
+    }
+    el.cards.innerHTML = items.map(function (it) { return recsCardHtml(it, q); }).join('');
+    el.cards.hidden = items.length === 0;
+    el.empty.hidden = items.length !== 0;
+    if (st.notes && st.notes.length) {
+      el.recsNote.textContent = st.notes.join(' ');
+      el.recsNote.hidden = false;
+    } else {
+      el.recsNote.hidden = true;
+    }
+    el.count.textContent = q ? 'Показано ' + items.length + ' из ' + st.items.length : 'Рекомендаций: ' + st.items.length;
+  }
+
   // ---------- Просмотр обложки целиком при наведении ----------
 
   var previewTimer = null;
@@ -1824,10 +2242,10 @@
       clearTimeout(searchTimer);
       el.search.value = '';
       state.query = '';
-      state.sortCol = 0;
+      state.sortCol = state.sheetId === RECS_ID ? null : 0;
       state.sortDir = 'asc';
       el.clear.hidden = true;
-      renderSortSelect(getSheet(state.sheetId));
+      renderSortSelect(state.sheetId === RECS_ID ? { id: RECS_ID } : getSheet(state.sheetId));
       renderView();
     });
 
@@ -1857,7 +2275,14 @@
 
     window.addEventListener('hashchange', function () {
       var id = location.hash.replace('#', '');
-      if (state.data && id !== state.sheetId && (id === ALL_ID || sheetById(id))) selectSheet(id);
+      if (state.data && id !== state.sheetId && (id === ALL_ID || id === RECS_ID || sheetById(id))) selectSheet(id);
+    });
+
+    // Повторный запуск подбора рекомендаций после ошибки.
+    el.loading.addEventListener('click', function (e) {
+      if (!e.target.closest('#recs-retry')) return;
+      state.recs = { status: 'idle', items: [], notes: [], error: '', sig: '' };
+      renderView();
     });
 
     el.addBtn.addEventListener('click', openAdd);
@@ -1941,7 +2366,7 @@
         pruneCoverCache();
         state.totalRows = data.totalRows || data.sheets.reduce(function (a, s) { return a + s.rows.length; }, 0);
         var fromHash = location.hash.replace('#', '');
-        var initial = (fromHash === ALL_ID || data.sheets.some(function (s) { return s.id === fromHash; })) ? fromHash : data.sheets[0].id;
+        var initial = (fromHash === ALL_ID || fromHash === RECS_ID || data.sheets.some(function (s) { return s.id === fromHash; })) ? fromHash : data.sheets[0].id;
         renderUpdated();
         el.loading.hidden = true;
         selectSheet(initial);
