@@ -924,14 +924,16 @@
     return (Array.isArray(similar) ? similar : []).filter(function (a) {
       return !a.score || Number(a.score) >= 6.5;
     }).map(function (a) {
-      var path = a.image && (a.image.preview || a.image.original) ? (a.image.preview || a.image.original) : '';
+      var image = a.image || {};
+      // Для рекомендаций берём оригинальную обложку, а не маленькое превью.
+      var path = image.original || image.preview || '';
       return {
         title: a.russian || a.name || '',
         kind: 'anime',
         kindLabel: 'Аниме',
         score: a.score || '',
         source: 'Shikimori',
-        img: path ? proxied('https://shikimori.io' + path, 240) : '',
+        img: path ? proxied('https://shikimori.io' + path, 480) : '',
         seed: seed.title
       };
     });
