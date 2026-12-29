@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-28",
+  "updated": "2026-12-29",
   "totalRows": 548,
   "sheets": [
     {
@@ -471,7 +471,7 @@
         ["Мир! Дружба! Жвачка!", "", "", "Да", 7, "covers/films/mir-druzhba-zhvachka.jpg"],
         ["Монстры-коммандос", "", "", "", "", "covers/films/monstry-kommandos.jpg"],
         ["Шерлок", "", "", "Да", "", "covers/films/sherlok.jpg"],
-        ["Гарри Поттер (2026)", "1", "2", "", ""]
+        ["Гарри Поттер (2026)", "1", "2", "", "", "covers/series/garri-potter-2026.jpg"]
       ]
     },
     {
