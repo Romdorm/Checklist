@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Коллекция — игры, фильмы и книги</title>
-  <meta name="description" content="Таблица пройденных игр, фильмов и книг: поиск, сортировка и переключение между листами.">
+  <meta name="description" content="Коллекция пройденных игр, фильмов и книг: поиск, фильтры, сортировка и переключение между листами.">
   <script>try { if (localStorage.getItem('collection.theme') === 'light') document.documentElement.setAttribute('data-theme', 'light'); } catch (e) {}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=33">
+  <link rel="stylesheet" href="styles.css?v=34">
 </head>
 <body>
   <div class="upload-bar" id="upload-bar" hidden aria-hidden="true"></div>
@@ -69,15 +69,19 @@
         </div>
       </div>
 
+      <div class="filters" id="filters" hidden></div>
+      <div class="stats" id="stats" hidden></div>
+
       <div class="cards-wrap">
         <div class="recs-focus" id="recs-focus" hidden></div>
         <p class="recs-note" id="recs-note" hidden></p>
         <div class="loading" id="loading">Загрузка данных…</div>
         <div class="cards" id="cards" hidden></div>
+        <button class="btn ghost load-more" id="load-more" type="button" hidden>Показать ещё</button>
         <div class="empty" id="empty" hidden>
           <strong>Ничего не найдено</strong>
-          <span>Попробуйте изменить запрос или выбрать другой лист.</span>
-          <button type="button" id="reset-filters">Сбросить поиск</button>
+          <span>Попробуйте изменить запрос, фильтры или выбрать другой лист.</span>
+          <button type="button" id="reset-filters">Сбросить поиск и фильтры</button>
         </div>
       </div>
 
@@ -171,6 +175,6 @@
     <button class="toast-undo" id="toast-undo" type="button" hidden>Отменить</button>
   </div>
 
-  <script src="app.js?v=53" defer></script>
+  <script src="app.js?v=54" defer></script>
 </body>
 </html>

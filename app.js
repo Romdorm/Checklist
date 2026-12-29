@@ -5,6 +5,7 @@
     data: null,
     sheetId: null,
     query: '',
+    filters: { rating: '', cat: {} },
     sortCol: 0,
     sortDir: 'asc',
     owner: false,
@@ -26,6 +27,9 @@
     sortSelect: document.getElementById('sort-select'),
     sortDir: document.getElementById('sort-dir'),
     cards: document.getElementById('cards'),
+    more: document.getElementById('load-more'),
+    filters: document.getElementById('filters'),
+    stats: document.getElementById('stats'),
     loading: document.getElementById('loading'),
     empty: document.getElementById('empty'),
     reset: document.getElementById('reset-filters'),
@@ -270,24 +274,21 @@
       ? '<button class="card-edit" type="button" data-edit="' + rowIndex + '" data-sheet="' + sheet.id + '" aria-label="Редактировать запись" title="Редактировать">' +
           '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg></button>'
       : '';
-    // Обложка лежит последним элементом строки; если её нет — рисуем заглушку.
+    // Обложка лежит последним элементом строки; под ней всегда есть заглушка с монограммой.
     var cover = formatCell(row[sheet.columns.length]);
     var coverSrc = coverSrcFor(cover);
-    var art = cover
-      ? '<img class="cover" src="' + esc(coverSrc) + '" alt="" loading="lazy" decoding="async">'
-      : (function () {
-          var p = coverPalettes[hashText(title) % coverPalettes.length];
-          return '<span class="mono" aria-hidden="true">' + esc(monogram(title)) + '</span>';
-        })();
-    var artStyle = cover ? '' : ' style="background:linear-gradient(145deg,' + coverPalettes[hashText(title) % coverPalettes.length].join(',') + ')"';
+    var palette = coverPalettes[hashText(title) % coverPalettes.length];
+    var art = '<span class="mono" aria-hidden="true">' + esc(monogram(title)) + '</span>' +
+      (cover ? '<img class="cover" src="' + esc(coverSrc) + '" alt="" loading="lazy" decoding="async">' : '');
+    var artStyle = ' style="background:linear-gradient(145deg,' + palette.join(',') + ')"';
     var chips = cardChips(sheet, row, query);
     if (showSheet) chips = '<span class="chip sheet-chip">' + esc(sheet.name) + '</span>' + chips;
     var sub = cardSub(sheet, row, query);
-    var googleBtn = '<a class="card-google" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" title="Найти в Google: ' + esc(title) + '" aria-label="Найти в Google: ' + esc(title) + '">' +
+    var googleBtn = '<a class="card-google" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="Найти в Google: ' + esc(title) + '">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></a>';
     var openTitle = RECS_SOURCES[sheet.id] ? 'Показать похожие' : 'Найти в Google';
     return '<article class="card" data-recs-sheet="' + esc(sheet.id) + '" data-recs-title="' + esc(title) + '" data-google="' + esc(href) + '">' +
-      '<div class="card-art"' + artStyle + '>' +
+      '<div class="card-art' + (cover ? ' is-loading' : '') + '"' + artStyle + '>' +
         art +
         (chips ? '<div class="chips">' + chips + '</div>' : '') +
         googleBtn +
@@ -385,6 +386,9 @@
         return false;
       });
     }
+    if (state.filters.rating) {
+      list = list.filter(function (e) { return ratingMatches(ratingNumber(e.sheet, e.row), state.filters.rating); });
+    }
     if (state.sortCol !== null) {
       var dir = state.sortDir === 'desc' ? -1 : 1;
       var indexed = list.map(function (e, i) { return { e: e, i: i }; });
@@ -403,36 +407,270 @@
     return list;
   }
 
+  // ---------- Фильтры по оценке и категориям ----------
+
+  var RATING_FILTERS = [
+    ['', 'Любая оценка'],
+    ['10', 'Оценка 10'],
+    ['9', 'Оценка 9–10'],
+    ['8', 'Оценка 8–10'],
+    ['7', 'Оценка 7–10'],
+    ['none', 'Без оценки']
+  ];
+
+  function ratingNumber(sheet, row) {
+    var rc = ratingCol(sheet);
+    if (rc < 0) return null;
+    var raw = formatCell(row[rc]).replace(',', '.');
+    if (raw === '') return null;
+    var n = Number(raw);
+    return isFinite(n) ? n : null;
+  }
+
+  function ratingMatches(n, key) {
+    if (!key) return true;
+    if (key === 'none') return n === null;
+    if (n === null) return false;
+    return n >= Number(key);
+  }
+
+  // Колонки для фильтра: все, кроме названия, оценки, сезона, серии и отметки «Просмотрено».
+  function filterColumns(sheet) {
+    if (!sheet || sheet.id === ALL_ID || sheet.id === RECS_ID) return [];
+    var out = [];
+    sheet.columns.forEach(function (name, col) {
+      if (col === 0 || isRatingColumn(sheet, col) || name === SEASON_NAME || name === EPISODE_NAME || name === WATCHED_NAME) return;
+      var vals = [];
+      sheet.rows.forEach(function (row) {
+        var v = formatCell(row[col]).trim();
+        if (isEmptyCell(v)) return;
+        if (vals.indexOf(v) === -1) vals.push(v);
+      });
+      if (!vals.length || vals.length > 20) return;
+      vals.sort(function (a, b) { return collator.compare(a, b); });
+      out.push({ col: col, name: name, values: vals });
+    });
+    return out;
+  }
+
+  function filtersActive() {
+    if (state.filters.rating) return true;
+    for (var k in state.filters.cat) { if (state.filters.cat[k]) return true; }
+    return false;
+  }
+
+  function filterRowsBySheet(sheet, rows) {
+    var rating = state.filters.rating;
+    var cats = state.filters.cat;
+    var active = filterColumns(sheet).filter(function (fc) { return !!cats[fc.col]; });
+    if (!rating && !active.length) return rows;
+    return rows.filter(function (row) {
+      if (rating && !ratingMatches(ratingNumber(sheet, row), rating)) return false;
+      for (var i = 0; i < active.length; i++) {
+        if (formatCell(row[active[i].col]).trim() !== cats[active[i].col]) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderFilters(sheet) {
+    if (!sheet || sheet.id === RECS_ID) {
+      el.filters.hidden = true;
+      el.filters.innerHTML = '';
+      return;
+    }
+    var parts = ['<label class="filter"><span>Оценка</span><select data-filter="rating">' +
+      RATING_FILTERS.map(function (o) {
+        return '<option value="' + o[0] + '"' + (state.filters.rating === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+      }).join('') + '</select></label>'];
+    if (sheet.id !== ALL_ID) {
+      filterColumns(sheet).forEach(function (fc) {
+        var cur = state.filters.cat[fc.col] || '';
+        var opts = ['<option value="">Все</option>'].concat(fc.values.map(function (v) {
+          return '<option value="' + esc(v) + '"' + (cur === v ? ' selected' : '') + '>' + esc(v) + '</option>';
+        })).join('');
+        parts.push('<label class="filter"><span>' + esc(fc.name) + '</span><select data-filter="cat" data-col="' + fc.col + '">' + opts + '</select></label>');
+      });
+    }
+    el.filters.innerHTML = parts.join('');
+    el.filters.hidden = false;
+  }
+
+  // ---------- Статистика по текущему списку ----------
+
+  function statBox(label, value, sub) {
+    return '<div class="stat"><span class="stat-label">' + esc(label) + '</span>' +
+      '<strong class="stat-value">' + esc(value) + '</strong>' +
+      (sub ? '<span class="stat-sub">' + esc(sub) + '</span>' : '') + '</div>';
+  }
+
+  function avgText(sum, rated) {
+    return rated ? (sum / rated).toFixed(1).replace('.', ',') : '—';
+  }
+
+  function renderStats(sheet, rows, isAll) {
+    var rated = 0, sum = 0, high = 0;
+    if (isAll) {
+      var bySheet = [];
+      rows.forEach(function (e) {
+        var n = ratingNumber(e.sheet, e.row);
+        if (n !== null) { rated++; sum += n; if (n >= 9) high++; }
+        var found = null;
+        for (var i = 0; i < bySheet.length; i++) { if (bySheet[i].name === e.sheet.name) { found = bySheet[i]; break; } }
+        if (found) found.count++; else bySheet.push({ name: e.sheet.name, count: 1 });
+      });
+      bySheet.sort(function (a, b) { return b.count - a.count; });
+      var topSheet = bySheet[0];
+      el.stats.innerHTML =
+        statBox('Средняя оценка', avgText(sum, rated), rated ? 'оценок: ' + rated : 'оценок пока нет') +
+        statBox('Оценки 9–10', rated ? String(high) : '—', rated ? 'из ' + rated + ' оценок' : 'оценок пока нет') +
+        (topSheet ? statBox('Больше всего записей', topSheet.name, 'записей: ' + topSheet.count) : '');
+      el.stats.hidden = rows.length === 0;
+      return;
+    }
+    var unrated = 0;
+    rows.forEach(function (row) {
+      var n = ratingNumber(sheet, row);
+      if (n === null) { unrated++; return; }
+      rated++; sum += n; if (n >= 9) high++; 
+    });
+    var cat = filterColumns(sheet)[0];
+    var third;
+    if (cat) {
+      var counts = {};
+      rows.forEach(function (row) {
+        var v = formatCell(row[cat.col]).trim();
+        if (isEmptyCell(v)) return;
+        counts[v] = (counts[v] || 0) + 1;
+      });
+      var topVal = '', topCount = 0;
+      Object.keys(counts).forEach(function (k) { if (counts[k] > topCount) { topCount = counts[k]; topVal = k; } });
+      third = topCount ? statBox(cat.name, topVal, 'записей: ' + topCount) : statBox(cat.name, '—', 'нет данных');
+    } else {
+      third = statBox('Без оценки', String(unrated), '');
+    }
+    el.stats.innerHTML =
+      statBox('Средняя оценка', avgText(sum, rated), rated ? 'оценок: ' + rated : 'оценок пока нет') +
+      statBox('Оценки 9–10', rated ? String(high) : '—', rated ? 'из ' + rated + ' оценок' : 'оценок пока нет') +
+      third;
+    el.stats.hidden = rows.length === 0;
+  }
+
+  // ---------- Отрисовка карточек порциями ----------
+
+  var CARDS_BATCH = 24;
+  var cardsList = [];
+  var cardsShown = 0;
+
+  function updateMoreBtn() {
+    var left = cardsList.length - cardsShown;
+    el.more.hidden = left <= 0;
+    if (left > 0) el.more.textContent = 'Показать ещё (осталось ' + left + ')';
+  }
+
+  // Картинки из кеша браузера могли загрузиться сразу, без события load.
+  function settleCovers() {
+    if (!el.cards.querySelectorAll) return;
+    var imgs = el.cards.querySelectorAll('img.cover');
+    for (var i = 0; i < imgs.length; i++) {
+      var img = imgs[i];
+      if (img.complete && img.naturalWidth > 0) {
+        img.classList.add('loaded');
+        var art = img.closest('.card-art');
+        if (art) art.classList.remove('is-loading');
+      }
+    }
+  }
+
+  function renderCards(htmls) {
+    cardsList = htmls;
+    cardsShown = Math.min(CARDS_BATCH, htmls.length);
+    el.cards.innerHTML = htmls.slice(0, cardsShown).join('');
+    el.cards.hidden = htmls.length === 0;
+    updateMoreBtn();
+    settleCovers();
+  }
+
+  function appendCards() {
+    if (cardsShown >= cardsList.length) return;
+    var next = cardsList.slice(cardsShown, cardsShown + CARDS_BATCH);
+    cardsShown += next.length;
+    el.cards.insertAdjacentHTML('beforeend', next.join(''));
+    updateMoreBtn();
+    settleCovers();
+  }
+
+  function resetCards() {
+    cardsList = [];
+    cardsShown = 0;
+    el.cards.innerHTML = '';
+    el.more.hidden = true;
+  }
+
+  // Подсказка у кнопок на карточке (глобус и т. п.).
+  var tipEl = null;
+
+  function ensureTip() {
+    if (tipEl) return tipEl;
+    tipEl = document.createElement('div');
+    tipEl.className = 'tip';
+    tipEl.hidden = true;
+    document.body.appendChild(tipEl);
+    return tipEl;
+  }
+
+  function showTip(anchor, text) {
+    var tip = ensureTip();
+    tip.textContent = text;
+    tip.hidden = false;
+    var r = anchor.getBoundingClientRect();
+    var tw = tip.offsetWidth || 120;
+    var th = tip.offsetHeight || 26;
+    var left = Math.round(r.left + r.width / 2);
+    left = Math.max(tw / 2 + 8, Math.min(left, window.innerWidth - tw / 2 - 8));
+    var top = Math.round(r.bottom + 8);
+    if (top + th > window.innerHeight - 8) top = Math.round(r.top - th - 8);
+    tip.style.left = left + 'px';
+    tip.style.top = Math.max(8, top) + 'px';
+  }
+
+  function hideTip() {
+    if (tipEl) tipEl.hidden = true;
+  }
+
   function renderView() {
     var q = state.query.trim();
+    hideTip();
     if (state.sheetId === RECS_ID) { renderRecsView(); return; }
     el.loading.hidden = true;
     el.recsNote.hidden = true;
     el.recsFocus.hidden = true;
     var all = state.sheetId === ALL_ID;
-    var count, total, title;
+    var count, total, title, htmls;
 
     if (all) {
       var entries = filteredEntries();
       count = entries.length;
       total = state.data.totalRows;
       title = 'Всё';
-      el.cards.innerHTML = entries.map(function (e) { return cardHtml(e.sheet, e.row, q, e.idx, true); }).join('');
+      htmls = entries.map(function (e) { return cardHtml(e.sheet, e.row, q, e.idx, true); });
+      renderStats(null, entries, true);
     } else {
       var sheet = getSheet(state.sheetId);
-      var rows = filteredRows(sheet);
+      var rows = filterRowsBySheet(sheet, filteredRows(sheet));
       count = rows.length;
       total = sheet.rows.length;
       title = sheet.name;
-      el.cards.innerHTML = rows.map(function (row) { return cardHtml(sheet, row, q, sheet.rows.indexOf(row)); }).join('');
+      htmls = rows.map(function (row) { return cardHtml(sheet, row, q, sheet.rows.indexOf(row)); });
+      renderStats(sheet, rows, false);
     }
 
-    el.cards.hidden = count === 0;
+    renderCards(htmls);
     el.empty.hidden = count !== 0;
 
     // Счётчики.
-    el.count.textContent = q || state.sortCol !== 0 || state.sortDir !== 'asc'
-      ? 'Показано ' + count + ' из ' + total
+    el.count.textContent = q || filtersActive() || state.sortCol !== 0 || state.sortDir !== 'asc'
+      ? 'Найдено ' + count + ' из ' + total
       : 'Записей: ' + total;
 
     document.title = title + ' — Моя Коллекция';
@@ -442,12 +680,14 @@
     var sheet = id === ALL_ID || id === RECS_ID ? { id: id } : getSheet(id);
     if (sheet.id !== RECS_ID) state.recsFocus = null;
     state.sheetId = sheet.id;
+    state.filters = { rating: '', cat: {} };
     state.sortCol = sheet.id === RECS_ID ? null : 0;
     state.sortDir = 'asc';
     el.search.placeholder = sheet.id === RECS_ID ? 'Поиск по рекомендациям…' : 'Поиск по таблице…';
     try { history.replaceState(null, '', '#' + sheet.id); } catch (e) { /* file:// может запрещать */ }
     renderTabs();
     renderSortSelect(sheet);
+    renderFilters(sheet);
     renderView();
   }
 
@@ -460,7 +700,7 @@
 
   // ---------- Ключи API, доступ владельца и добавление записей ----------
 
-  var STORE = { kp: 'collection.kpKey', rawg: 'collection.rawgKey', gh: 'collection.ghToken', theme: 'collection.theme' };
+  var STORE = { kp: 'collection.kpKey', rawg: 'collection.rawgKey', gh: 'collection.ghToken', theme: 'collection.theme', data: 'collection.dataCache' };
   var REPO = { owner: 'Romdorm', repo: 'Checklist', branch: 'main', ownerLogin: 'romdorm' };
   var KP_API = 'https://kinopoiskapiunofficial.tech/api';
   var SHIKI_API = 'https://shikimori.io/api/graphql';
@@ -474,6 +714,21 @@
 
   function storeSet(key, value) {
     try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch (e) { /* приватный режим */ }
+  }
+
+  // Копия data.json в браузере: сайт показывает её сразу, а свежие данные грузит в фоне.
+  function readDataCache() {
+    try {
+      var raw = localStorage.getItem(STORE.data);
+      if (!raw) return null;
+      var obj = JSON.parse(raw);
+      if (!obj || !obj.data || !Array.isArray(obj.data.sheets) || !obj.data.sheets.length) return null;
+      return obj.data;
+    } catch (e) { return null; }
+  }
+
+  function writeDataCache(data) {
+    try { localStorage.setItem(STORE.data, JSON.stringify({ t: Date.now(), data: data })); } catch (e) { /* нет места */ }
   }
 
   var toastTimer = null;
@@ -565,6 +820,7 @@
         }
       }
       state.data = newData;
+      writeDataCache(newData);
       renderUpdated();
       renderTabs();
       renderView();
@@ -1362,6 +1618,7 @@
 
       state.data = newData;
       state.edit = null;
+      writeDataCache(newData);
       if (coverB64 && coverRel) {
         cacheCover(coverRel, 'data:image/jpeg;base64,' + coverB64);
       }
@@ -1446,6 +1703,7 @@
       }
       state.data = newData;
       state.edit = null;
+      writeDataCache(newData);
       // Удаляем файл обложки с GitHub и из локального кэша.
       var coverNote = '';
       if (coverPath.indexOf('covers/') === 0) {
@@ -2004,18 +2262,17 @@
     var suffix = it.kind === 'films' ? ' фильм' : it.kind === 'series' ? ' сериал' : it.kind === 'anime' ? ' аниме' : ' игра';
     var href = 'https://www.google.com/search?q=' + encodeURIComponent(it.title + suffix);
     var palette = coverPalettes[hashText(it.title) % coverPalettes.length];
-    var art = it.img
-      ? '<img class="cover" src="' + esc(it.img) + '" alt="" loading="lazy" decoding="async">'
-      : '<span class="mono" aria-hidden="true">' + esc(monogram(it.title)) + '</span>';
-    var artStyle = it.img ? '' : ' style="background:linear-gradient(145deg,' + palette.join(',') + ')"';
+    var art = '<span class="mono" aria-hidden="true">' + esc(monogram(it.title)) + '</span>' +
+      (it.img ? '<img class="cover" src="' + esc(it.img) + '" alt="" loading="lazy" decoding="async">' : '');
+    var artStyle = ' style="background:linear-gradient(145deg,' + palette.join(',') + ')"';
     var chips = [];
     if (it.score !== '' && it.score != null) chips.push(ratingChipHtml(it.score));
     chips.push('<span class="chip rec-src">' + esc(it.source) + '</span>');
     chips.push('<span class="chip">' + esc(it.kindLabel) + '</span>');
-    var googleBtn = '<a class="card-google" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" title="Найти в Google: ' + esc(it.title) + '" aria-label="Найти в Google: ' + esc(it.title) + '">' +
+    var googleBtn = '<a class="card-google" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="Найти в Google: ' + esc(it.title) + '">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></a>';
     return '<article class="card rec-card" data-recs-sheet="' + esc(recsKindSheet(it.kind)) + '" data-recs-title="' + esc(it.title) + '" data-google="' + esc(href) + '">' +
-      '<div class="card-art"' + artStyle + '>' + art +
+      '<div class="card-art' + (it.img ? ' is-loading' : '') + '"' + artStyle + '>' + art +
         '<div class="chips">' + chips.join('') + '</div>' +
         googleBtn +
       '</div>' +
@@ -2049,11 +2306,12 @@
     var focus = recsActiveFocus();
     document.title = (focus ? 'Похоже на «' + focus.title + '»' : 'Рекомендации') + ' — Моя Коллекция';
     if (st.status !== 'ready') {
-      el.cards.hidden = true;
-      el.cards.innerHTML = '';
+      hideTip();
+      resetCards();
       el.empty.hidden = true;
       el.recsNote.hidden = true;
       el.recsFocus.hidden = true;
+      el.stats.hidden = true;
       el.count.textContent = '';
       el.loading.hidden = false;
       if (st.status === 'error') {
@@ -2080,8 +2338,8 @@
         return matchesQuery(it.title, variants) || matchesQuery(it.seed, variants) || matchesQuery(it.source, variants) || matchesQuery(it.kindLabel, variants);
       });
     }
-    el.cards.innerHTML = items.map(function (it) { return recsCardHtml(it, q); }).join('');
-    el.cards.hidden = items.length === 0;
+    renderCards(items.map(function (it) { return recsCardHtml(it, q); }));
+    el.stats.hidden = true;
     el.empty.hidden = items.length !== 0;
     if (st.notes && st.notes.length) {
       el.recsNote.textContent = st.notes.join(' ');
@@ -2089,7 +2347,7 @@
     } else {
       el.recsNote.hidden = true;
     }
-    el.count.textContent = q ? 'Показано ' + items.length + ' из ' + st.items.length : 'Рекомендаций: ' + st.items.length;
+    el.count.textContent = q ? 'Найдено ' + items.length + ' из ' + st.items.length : 'Рекомендаций: ' + st.items.length;
   }
 
   // ---------- Просмотр обложки целиком при наведении ----------
@@ -2205,18 +2463,59 @@
       clearTimeout(searchTimer);
       el.search.value = '';
       state.query = '';
+      state.filters = { rating: '', cat: {} };
       state.sortCol = state.sheetId === RECS_ID ? null : 0;
       state.sortDir = 'asc';
       el.clear.hidden = true;
-      renderSortSelect(state.sheetId === RECS_ID ? { id: RECS_ID } : getSheet(state.sheetId));
+      var sheet = state.sheetId === ALL_ID || state.sheetId === RECS_ID ? { id: state.sheetId } : getSheet(state.sheetId);
+      renderSortSelect(sheet);
+      renderFilters(sheet);
       renderView();
+    });
+
+    // Фильтры по оценке и категориям.
+    el.filters.addEventListener('change', function (e) {
+      var sel = e.target.closest ? e.target.closest('select[data-filter]') : null;
+      if (!sel) return;
+      if (sel.getAttribute('data-filter') === 'rating') state.filters.rating = sel.value;
+      else state.filters.cat[sel.getAttribute('data-col')] = sel.value;
+      renderView();
+    });
+
+    // Следующая порция карточек.
+    el.more.addEventListener('click', appendCards);
+
+    // Плавное появление обложек: картинка получает класс loaded после загрузки.
+    el.cards.addEventListener('load', function (e) {
+      var img = e.target;
+      if (!img || img.tagName !== 'IMG' || !img.classList.contains('cover')) return;
+      img.classList.add('loaded');
+      var art = img.closest('.card-art');
+      if (art) art.classList.remove('is-loading');
+    }, true);
+    el.cards.addEventListener('error', function (e) {
+      var img = e.target;
+      if (!img || img.tagName !== 'IMG' || !img.classList.contains('cover')) return;
+      var art = img.closest('.card-art');
+      if (art) { art.classList.remove('is-loading'); art.classList.add('cover-error'); }
+    }, true);
+
+    // Подсказка «Найти в Google» при наведении на глобус.
+    el.cards.addEventListener('mouseover', function (e) {
+      var g = e.target.closest ? e.target.closest('.card-google') : null;
+      if (g) showTip(g, 'Найти в Google');
+    });
+    el.cards.addEventListener('mouseout', function (e) {
+      var g = e.target.closest ? e.target.closest('.card-google') : null;
+      if (g && !(e.relatedTarget && g.contains(e.relatedTarget))) hideTip();
     });
 
     window.addEventListener('scroll', function () {
       el.top.classList.toggle('scrolled', window.scrollY > 8);
       hideCoverPreview();
+      hideTip();
     }, { passive: true });
-    window.addEventListener('resize', hideCoverPreview);
+    window.addEventListener('resize', function () { hideCoverPreview(); hideTip(); });
 
     // Наведение на обложку: через 0,5 секунды показываем картинку целиком.
     document.addEventListener('mouseover', function (e) {
@@ -2324,32 +2623,65 @@
     }, { passive: false });
   }
 
-  function init() {
-    bindEvents();
-    fetch('data.json', { cache: 'no-cache' })
+  function fetchData() {
+    return fetch('data.json', { cache: 'no-cache' })
       .then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
       })
       .then(function (data) {
         if (!data || !Array.isArray(data.sheets) || !data.sheets.length) throw new Error('Пустой файл data.json');
-        state.data = data;
-        pruneCoverCache();
-        state.totalRows = data.totalRows || data.sheets.reduce(function (a, s) { return a + s.rows.length; }, 0);
-        var fromHash = location.hash.replace('#', '');
-        var initial = (fromHash === ALL_ID || fromHash === RECS_ID || data.sheets.some(function (s) { return s.id === fromHash; })) ? fromHash : data.sheets[0].id;
-        renderUpdated();
-        el.loading.hidden = true;
-        selectSheet(initial);
-        // Тихий вход владельца, если токен уже сохранён в браузере.
-        if (storeGet(STORE.gh)) {
-          state.ownerPending = verifyOwner().then(function () { updateOwnerUi(); updateOwnerStatus(); });
-        }
-      })
-      .catch(function (err) {
-        el.loading.textContent = 'Не удалось загрузить data.json: ' + err.message;
-        el.loading.setAttribute('role', 'alert');
+        return data;
       });
+  }
+
+  // Первый показ данных: выбираем лист по адресу и включаем доступ владельца.
+  function startWithData(data) {
+    state.data = data;
+    pruneCoverCache();
+    state.totalRows = data.totalRows || data.sheets.reduce(function (a, s) { return a + s.rows.length; }, 0);
+    var fromHash = location.hash.replace('#', '');
+    var initial = (fromHash === ALL_ID || fromHash === RECS_ID || data.sheets.some(function (s) { return s.id === fromHash; })) ? fromHash : data.sheets[0].id;
+    renderUpdated();
+    el.loading.hidden = true;
+    selectSheet(initial);
+    // Тихий вход владельца, если токен уже сохранён в браузере.
+    if (storeGet(STORE.gh)) {
+      state.ownerPending = verifyOwner().then(function () { updateOwnerUi(); updateOwnerStatus(); });
+    }
+  }
+
+  // Тихая замена данных свежей версией с сайта.
+  function refreshData(data) {
+    state.data = data;
+    state.totalRows = data.totalRows || data.sheets.reduce(function (a, s) { return a + s.rows.length; }, 0);
+    writeDataCache(data);
+    renderUpdated();
+    renderTabs();
+    if (state.sheetId) renderView();
+  }
+
+  function init() {
+    bindEvents();
+    el.loading.textContent = 'Загрузка данных…';
+    var cached = readDataCache();
+    if (cached) {
+      // Сначала показываем сохранённую копию, свежие данные загружаем в фоне.
+      startWithData(cached);
+      fetchData().then(function (data) {
+        if (JSON.stringify(data) === JSON.stringify(state.data)) return;
+        if (el.addDialog.open) return;
+        refreshData(data);
+      }).catch(function () { /* оставляем копию из кеша */ });
+      return;
+    }
+    fetchData().then(function (data) {
+      writeDataCache(data);
+      startWithData(data);
+    }).catch(function (err) {
+      el.loading.textContent = 'Не удалось загрузить data.json: ' + err.message;
+      el.loading.setAttribute('role', 'alert');
+    });
   }
 
   init();
