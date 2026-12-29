@@ -289,10 +289,10 @@
     var chips = cardChips(sheet, row, query);
     if (showSheet) chips = '<span class="chip sheet-chip">' + esc(sheet.name) + '</span>' + chips;
     var sub = cardSub(sheet, row, query);
-    // Кнопка на месте глобуса: похожие записи. Для книг рекомендаций нет — там поиск в Google.
+    // Кнопка с искрами: похожие записи. Только у фильмов, сериалов и аниме; у остальных листов значка нет.
     var googleBtn = RECS_SOURCES[sheet.id]
       ? '<button class="card-google card-recs" type="button" aria-label="Показать похожие: ' + esc(title) + '">' + RECS_ICON + '</button>'
-      : '<a class="card-google" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="Найти в Google: ' + esc(title) + '">' + GLOBE_ICON + '</a>';
+      : '';
     return '<article class="card" data-recs-sheet="' + esc(sheet.id) + '" data-recs-title="' + esc(title) + '" data-google="' + esc(href) + '">' +
       '<div class="card-art' + (cover ? ' is-loading' : '') + '"' + artStyle + '>' +
         art +
@@ -560,7 +560,7 @@
 
   // ---------- Отрисовка карточек порциями ----------
 
-  var CARDS_BATCH = 24;
+  var CARDS_BATCH = 36;
   var cardsList = [];
   var cardsShown = 0;
 
@@ -585,6 +585,16 @@
     }
   }
 
+  // Подгрузка следующих порций без нажатия: когда кнопка «Показать ещё» близко к экрану.
+  var MORE_MARGIN = 700;
+  var moreObserver = null;
+
+  function autoLoadMore() {
+    if (cardsShown >= cardsList.length) return;
+    var r = el.more.getBoundingClientRect();
+    if (r.top <= window.innerHeight + MORE_MARGIN) appendCards();
+  }
+
   function renderCards(htmls) {
     cardsList = htmls;
     cardsShown = Math.min(CARDS_BATCH, htmls.length);
@@ -592,6 +602,7 @@
     el.cards.hidden = htmls.length === 0;
     updateMoreBtn();
     settleCovers();
+    requestAnimationFrame(autoLoadMore);
   }
 
   function appendCards() {
@@ -601,6 +612,7 @@
     el.cards.insertAdjacentHTML('beforeend', next.join(''));
     updateMoreBtn();
     settleCovers();
+    requestAnimationFrame(autoLoadMore);
   }
 
   function resetCards() {
@@ -1087,7 +1099,7 @@
   function coverSource(sheet) {
     if (sheet.id === 'films' || sheet.id === 'series') return 'kp';
     if (sheet.id === 'anime') return 'shikimori';
-    if (sheet.id === 'books') return 'openlibrary';
+    if (sheet.id === 'books') return 'bookcover';
     if (sheet.id === 'pc' || sheet.id === 'console' || sheet.id === 'mobile') return 'rawg';
     return '';
   }
@@ -1098,7 +1110,7 @@
 
   function rawgResize(url) {
     var prefix = 'https://media.rawg.io/media/';
-    if (url.indexOf(prefix) === 0) return 'https://media.rawg.io/media/resize/640/-/' + url.slice(prefix.length);
+    if (url.indexOf(prefix) === 0) return 'https://media.rawg.io/media/resize/1280/-/' + url.slice(prefix.length);
     return url;
   }
 
@@ -1114,27 +1126,10 @@
     } catch (e) { return []; }
   }
 
-  // Все обложки книги (work) из Open Library.
-  async function olCovers(workKey) {
-    try {
-      var res = await fetch('https://openlibrary.org' + workKey + '.json');
-      if (!res.ok) return [];
-      var j = await res.json();
-      return (j.covers || []).filter(function (id) { return id > 0; });
-    } catch (e) { return []; }
-  }
+  var BOOKCOVER_API = 'https://bookcover.longitood.com/bookcover';
 
-  // Обложки изданий книги на указанном языке (rus / eng).
-  async function olEditionCoverIds(workKey, lang) {
-    try {
-      var res = await fetch('https://openlibrary.org/search/editions.json?work_key=' + encodeURIComponent(workKey) + '&language=' + lang + '&fields=key,title,cover_i&limit=20');
-      if (!res.ok) return [];
-      var j = await res.json();
-      return (j.docs || []).filter(function (e) { return e.cover_i; }).map(function (e) { return e.cover_i; });
-    } catch (e) { return []; }
-  }
-
-  async function searchCandidates(sheet, title) {
+  // Обложки книг через bookcover-api (Goodreads): https://github.com/w3slley/bookcover-api
+  async function searchCandidates(sheet, title, author) {
     var src = coverSource(sheet);
     if (src === 'kp') {
       var kpKey = storeGet(STORE.kp);
@@ -1165,7 +1160,7 @@
           picks.push({ small: small, full: full });
         });
         picks.forEach(function (p, n) {
-          out.push({ title: name, sub: (sub ? sub + ' · ' : '') + 'постер ' + (n + 1), img: proxied(p.small, 220), full: proxied(p.full, 640) });
+          out.push({ title: name, sub: (sub ? sub + ' · ' : '') + 'постер ' + (n + 1), img: proxied(p.small, 320), full: proxied(p.full, 1200) });
         });
       });
       return out;
@@ -1193,48 +1188,24 @@
           if (u) images.push({ url: u, label: 'кадр' });
         });
         images.forEach(function (im, n) {
-          out3.push({ title: name, sub: (sub ? sub + ' · ' : '') + im.label + ' ' + (n + 1), img: proxied(im.url, 220), full: proxied(im.url, 640) });
+          out3.push({ title: name, sub: (sub ? sub + ' · ' : '') + im.label + ' ' + (n + 1), img: proxied(im.url, 320), full: proxied(im.url, 1200) });
         });
       });
       return out3;
     }
-    if (src === 'openlibrary') {
-      // Сначала русские издания, если у них есть обложки.
-      var resRu = await fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent(title) + '&language=rus&limit=2&fields=key,title,author_name,cover_i,first_publish_year');
-      if (resRu.ok) {
-        var jRu = await resRu.json();
-        var ruDocs = (jRu.docs || []).filter(function (b) { return b.key; }).slice(0, 2);
-        var ruLists = await Promise.all(ruDocs.map(function (b) { return olEditionCoverIds(b.key, 'rus'); }));
-        var outRu = [];
-        ruDocs.forEach(function (b, i) {
-          var sub = [b.first_publish_year || '', (b.author_name || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ');
-          (ruLists[i] || []).forEach(function (id, n) {
-            var raw = 'https://covers.openlibrary.org/b/id/' + id + '-L.jpg';
-            outRu.push({ title: b.title || '—', sub: (sub ? sub + ' · ' : '') + 'рус. обложка ' + (n + 1), img: proxied(raw, 220), full: proxied(raw, 640) });
-          });
-        });
-        if (outRu.length) return outRu;
-      }
-      // Русских обложек нет — берём английские.
-      var res4 = await fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent(title) + '&language=eng&limit=8&fields=key,title,author_name,cover_i,first_publish_year');
-      if (res4.status === 429) throw new Error('Open Library: слишком много запросов. Попробуйте позже.');
-      if (!res4.ok) throw new Error('Open Library: HTTP ' + res4.status);
-      var j4 = await res4.json();
-      var docs = (j4.docs || []).filter(function (b) { return b.cover_i || b.key; }).slice(0, 8);
-      var coverLists = await Promise.all(docs.map(function (b, i) {
-        return i < 3 && b.key ? olCovers(b.key) : [];
-      }));
-      var out4 = [];
-      docs.forEach(function (b, i) {
-        var sub = [b.first_publish_year || '', (b.author_name || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ');
-        var ids = (coverLists[i] || []).slice();
-        if (!ids.length && b.cover_i) ids = [b.cover_i];
-        ids.forEach(function (id, n) {
-          var raw = 'https://covers.openlibrary.org/b/id/' + id + '-L.jpg';
-          out4.push({ title: b.title || '—', sub: (sub ? sub + ' · ' : '') + 'англ. обложка ' + (n + 1), img: proxied(raw, 220), full: proxied(raw, 640) });
-        });
-      });
-      return out4;
+    if (src === 'bookcover') {
+      var authorName = author || '';
+      var q = 'book_title=' + encodeURIComponent(title) + (authorName ? '&author_name=' + encodeURIComponent(authorName) : '') + '&image_size=large';
+      var resB = await fetch(BOOKCOVER_API + '?' + q);
+      if (resB.status === 404) return [];
+      if (resB.status === 429) throw new Error('Bookcover API: слишком много запросов. Попробуйте позже.');
+      if (!resB.ok) throw new Error('Bookcover API: HTTP ' + resB.status);
+      var jB = await resB.json();
+      var rawB = jB && jB.url ? String(jB.url) : '';
+      if (!rawB) return [];
+      // Goodreads: убираем размерный суффикс вида ._SX50_ — берём оригинал в полном разрешении.
+      var fullB = rawB.replace(/\._S[XY]\d+_(?=\.(?:jpe?g|png|webp))/i, '');
+      return [{ title: title, sub: authorName, img: proxied(fullB, 320), full: fullB }];
     }
     if (src === 'rawg') {
       var rawgKey = storeGet(STORE.rawg);
@@ -1254,7 +1225,7 @@
           out2.push({
             title: g.name,
             sub: (sub ? sub + ' · ' : '') + (n === 0 ? 'обложка' : 'изображение ' + n),
-            img: u,
+            img: proxied(u, 320),
             full: rawgResize(u)
           });
         });
@@ -1270,7 +1241,7 @@
     return res.blob();
   }
 
-  // Сжатие обложки: уменьшаем до 640 px по большей стороне и сохраняем в JPEG.
+  // Сжатие обложки: уменьшаем до 1200 px по большей стороне и сохраняем в JPEG.
   async function compressCover(blob) {
     var url = URL.createObjectURL(blob);
     try {
@@ -1283,7 +1254,7 @@
       var w = img.naturalWidth || img.width;
       var h = img.naturalHeight || img.height;
       if (!w || !h) throw new Error('Пустое изображение');
-      var scale = Math.min(1, 640 / Math.max(w, h));
+      var scale = Math.min(1, 1200 / Math.max(w, h));
       var tw = Math.max(1, Math.round(w * scale));
       var th = Math.max(1, Math.round(h * scale));
       var canvas = document.createElement('canvas');
@@ -1306,7 +1277,7 @@
     try {
       blob = await fetchImageBlob(candidate.full);
     } catch (e) {
-      blob = await fetchImageBlob(proxied(candidate.full, 640));
+      blob = await fetchImageBlob(proxied(candidate.full, 1200));
     }
     return compressCover(blob);
   }
@@ -1379,7 +1350,7 @@
     el.addFields.innerHTML = parts.join('');
     var src = coverSource(sheet);
     el.addCoverBox.hidden = !src;
-    el.addCoverLabel.textContent = src === 'kp' ? 'Обложка (Kinopoisk)' : src === 'shikimori' ? 'Обложка (Shikimori)' : src === 'openlibrary' ? 'Обложка (Open Library)' : 'Обложка (RAWG)';
+    el.addCoverLabel.textContent = src === 'kp' ? 'Обложка (Kinopoisk)' : src === 'shikimori' ? 'Обложка (Shikimori)' : src === 'bookcover' ? 'Обложка (Bookcover API)' : 'Обложка (RAWG)';
     resetCoverPick();
   }
 
@@ -1425,6 +1396,8 @@
     var sheet = getSheet(el.addSheet.value);
     var titleInput = el.addFields.querySelector('[data-col="0"]');
     var title = titleInput ? titleInput.value.trim() : '';
+    var authorInput = el.addFields.querySelector('[data-col="1"]');
+    var author = authorInput ? authorInput.value.trim() : '';
     if (!title) { setMsg(el.addCoverStatus, 'Сначала введите название.'); if (titleInput) titleInput.focus(); return; }
     el.findCover.disabled = true;
     el.addCoverStatus.textContent = 'Ищем обложку…';
@@ -1433,7 +1406,7 @@
       state.addCover = null;
       hideCoverPreview();
       try {
-      var list = await searchCandidates(sheet, title);
+      var list = await searchCandidates(sheet, title, author);
       if (!list.length) { el.addCoverStatus.textContent = 'Ничего не найдено. Запись можно добавить без обложки.'; return; }
       el.addCoverStatus.textContent = 'Выберите обложку:';
       el.coverResults.innerHTML = list.map(function (c, i) {
@@ -1887,7 +1860,7 @@
   // ---------- Рекомендации: похожие фильмы, сериалы, аниме и игры ----------
 
   // Листы, для которых подбираются рекомендации, и источник похожего.
-  var RECS_SOURCES = { films: 'kp', series: 'kp', anime: 'shiki', pc: 'rawg', console: 'rawg', mobile: 'rawg' };
+  var RECS_SOURCES = { films: 'kp', series: 'kp', anime: 'shiki' };
   var RECS_CACHE_KEY = 'collection.recs';
   // Ровно 7 в ширину и 3 в высоту — 21 карточка без прокрутки.
   var RECS_LIMIT = 21;
@@ -2266,7 +2239,9 @@
     if (it.score !== '' && it.score != null) chips.push(ratingChipHtml(it.score));
     chips.push('<span class="chip rec-src">' + esc(it.source) + '</span>');
     chips.push('<span class="chip">' + esc(it.kindLabel) + '</span>');
-    var recsBtn = '<button class="card-google card-recs" type="button" aria-label="Показать похожие: ' + esc(it.title) + '">' + RECS_ICON + '</button>';
+    var recsBtn = RECS_SOURCES[recsKindSheet(it.kind)]
+      ? '<button class="card-google card-recs" type="button" aria-label="Показать похожие: ' + esc(it.title) + '">' + RECS_ICON + '</button>'
+      : '';
     return '<article class="card rec-card" data-recs-sheet="' + esc(recsKindSheet(it.kind)) + '" data-recs-title="' + esc(it.title) + '" data-google="' + esc(href) + '">' +
       '<div class="card-art' + (it.img ? ' is-loading' : '') + '"' + artStyle + '>' + art +
         '<div class="chips">' + chips.join('') + '</div>' +
@@ -2526,8 +2501,16 @@
       renderView();
     });
 
-    // Следующая порция карточек.
+    // Следующая порция карточек: кнопкой и сама при прокрутке вниз.
     el.more.addEventListener('click', appendCards);
+    if ('IntersectionObserver' in window) {
+      moreObserver = new IntersectionObserver(function (entries) {
+        if (entries.some(function (en) { return en.isIntersecting; })) autoLoadMore();
+      }, { rootMargin: MORE_MARGIN + 'px 0px' });
+      moreObserver.observe(el.more);
+    } else {
+      window.addEventListener('scroll', autoLoadMore, { passive: true });
+    }
 
     // Плавное появление обложек: картинка получает класс loaded после загрузки.
     el.cards.addEventListener('load', onCoverLoad, true);
