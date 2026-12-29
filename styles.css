@@ -141,11 +141,35 @@ main { flex: 1; width: 100%; max-width: calc(var(--wrap) + 2 * var(--gut)); marg
 .recs-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .recs-focus { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 14px; }
 .recs-focus strong { color: var(--frost); font-weight: 600; }
-.recs-dialog { width: min(960px, calc(100vw - 28px)); }
-.recs-body { padding: 18px 20px 14px; gap: 12px; }
-.recs-cards { padding: 4px 0 10px; gap: 26px 20px; }
+/* Окно рекомендаций: 7 карточек в ширину и 3 в высоту, без прокрутки */
+.recs-dialog { width: min(1560px, calc(100vw - 28px)); height: min(calc(100vh - 28px), 940px); max-height: calc(100vh - 28px); overflow: hidden; }
+.recs-dialog[open] { display: flex; flex-direction: column; }
+.recs-body { flex: 1; min-height: 0; padding: 14px 18px 14px; gap: 10px; overflow: hidden; }
+.recs-body .recs-focus, .recs-body .recs-note { flex: none; }
+.recs-cards { flex: 1; min-height: 0; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 16px 14px; padding: 0; overflow: hidden; }
+.recs-cards .card { min-height: 0; height: 100%; gap: 6px; }
+.recs-cards .card-art { flex: 1 1 auto; min-height: 0; aspect-ratio: auto; border-radius: 14px; }
+.recs-cards .card .mono { font-size: clamp(22px, 2.4vw, 40px); }
+.recs-cards .card-title { min-height: 0; font-size: 13px; line-height: 1.2; }
+.recs-cards .card-sub { margin: -2px 0 0; font-size: 11px; }
+.recs-cards .card .chips { left: 6px; bottom: 6px; gap: 4px; max-width: calc(100% - 12px); }
+.recs-cards .chip { padding: 2px 6px; font-size: 10px; }
+.recs-cards .card-google { top: 6px; left: 6px; width: 26px; height: 26px; border-radius: 7px; }
+.recs-cards .card-google svg { width: 14px; height: 14px; }
+.recs-cards .card:hover .card-art { transform: translateY(-3px) scale(1.02); }
 .recs-state { padding: 40px 10px; }
 .recs-state .btn { margin-left: 4px; }
+@media (max-width: 760px) {
+  .recs-dialog { width: calc(100vw - 12px); height: calc(100dvh - 16px); max-height: calc(100dvh - 16px); }
+  .recs-body { padding: 10px 10px 10px; gap: 8px; }
+  .recs-cards { gap: 8px 6px; }
+  .recs-cards .card-title { font-size: 10px; }
+  .recs-cards .card-sub { display: none; }
+  .recs-cards .chip { font-size: 9px; padding: 1px 4px; }
+  .recs-cards .card-google { top: 3px; left: 3px; width: 20px; height: 20px; }
+  .recs-cards .card-google svg { width: 11px; height: 11px; }
+  .recs-cards .card .chips { left: 3px; bottom: 3px; max-width: calc(100% - 6px); }
+}
 .chip.watched { background: rgba(52, 199, 89, .26); border-color: transparent; color: #b9f6ca; }
 .card-title { margin: 0; min-width: 0; min-height: 2.5em; color: var(--frost); font: 600 17px/1.25 Figtree, system-ui, sans-serif; overflow-wrap: anywhere; transition: color .2s; }
 .card:hover .card-title { color: var(--cyan); }

@@ -261,6 +261,9 @@
     return '';
   }
 
+  var GLOBE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
+  var RECS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>';
+
   // Ссылка на поиск в Google по записи: название + тип листа.
   function googleUrl(sheet, row) {
     var title = formatCell(row[0]);
@@ -286,9 +289,10 @@
     var chips = cardChips(sheet, row, query);
     if (showSheet) chips = '<span class="chip sheet-chip">' + esc(sheet.name) + '</span>' + chips;
     var sub = cardSub(sheet, row, query);
-    var googleBtn = '<a class="card-google" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="Найти в Google: ' + esc(title) + '">' +
-      '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></a>';
-    var openTitle = RECS_SOURCES[sheet.id] ? 'Показать похожие' : 'Найти в Google';
+    // Кнопка на месте глобуса: похожие записи. Для книг рекомендаций нет — там поиск в Google.
+    var googleBtn = RECS_SOURCES[sheet.id]
+      ? '<button class="card-google card-recs" type="button" aria-label="Показать похожие: ' + esc(title) + '">' + RECS_ICON + '</button>'
+      : '<a class="card-google" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="Найти в Google: ' + esc(title) + '">' + GLOBE_ICON + '</a>';
     return '<article class="card" data-recs-sheet="' + esc(sheet.id) + '" data-recs-title="' + esc(title) + '" data-google="' + esc(href) + '">' +
       '<div class="card-art' + (cover ? ' is-loading' : '') + '"' + artStyle + '>' +
         art +
@@ -296,7 +300,7 @@
         googleBtn +
         editBtn +
       '</div>' +
-      '<h2 class="card-title"><button class="card-open" type="button" title="' + openTitle + '">' + highlight(title, query) + '</button></h2>' +
+      '<h2 class="card-title"><button class="card-open" type="button" title="Найти в Google">' + highlight(title, query) + '</button></h2>' +
       (sub ? '<p class="card-sub">' + sub + '</p>' : '') +
     '</article>';
   }
@@ -1885,8 +1889,9 @@
   // Листы, для которых подбираются рекомендации, и источник похожего.
   var RECS_SOURCES = { films: 'kp', series: 'kp', anime: 'shiki', pc: 'rawg', console: 'rawg', mobile: 'rawg' };
   var RECS_CACHE_KEY = 'collection.recs';
-  var RECS_LIMIT = 36;
-  var RECS_FOCUS_LIMIT = 18;
+  // Ровно 7 в ширину и 3 в высоту — 21 карточка без прокрутки.
+  var RECS_LIMIT = 21;
+  var RECS_FOCUS_LIMIT = 21;
   var RECS_CACHE_TTL = 3 * 24 * 60 * 60 * 1000;
   var RECS_CACHE_KEEP = 12;
 
@@ -2261,19 +2266,18 @@
     if (it.score !== '' && it.score != null) chips.push(ratingChipHtml(it.score));
     chips.push('<span class="chip rec-src">' + esc(it.source) + '</span>');
     chips.push('<span class="chip">' + esc(it.kindLabel) + '</span>');
-    var googleBtn = '<a class="card-google" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="Найти в Google: ' + esc(it.title) + '">' +
-      '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></a>';
+    var recsBtn = '<button class="card-google card-recs" type="button" aria-label="Показать похожие: ' + esc(it.title) + '">' + RECS_ICON + '</button>';
     return '<article class="card rec-card" data-recs-sheet="' + esc(recsKindSheet(it.kind)) + '" data-recs-title="' + esc(it.title) + '" data-google="' + esc(href) + '">' +
       '<div class="card-art' + (it.img ? ' is-loading' : '') + '"' + artStyle + '>' + art +
         '<div class="chips">' + chips.join('') + '</div>' +
-        googleBtn +
+        recsBtn +
       '</div>' +
-      '<h2 class="card-title"><button class="card-open" type="button" title="Показать похожие">' + highlight(it.title, query) + '</button></h2>' +
+      '<h2 class="card-title"><button class="card-open" type="button" title="Найти в Google">' + highlight(it.title, query) + '</button></h2>' +
       '<p class="card-sub">Похоже на: «' + highlight(it.seed, query) + '»</p>' +
     '</article>';
   }
 
-  // Клик по карточке: показать похожее в окне рекомендаций. Для книг — поиск в Google.
+  // Кнопка с искрами на карточке: показать похожее в окне рекомендаций. Для книг — поиск в Google.
   function openRecsFor(sheetId, title, googleHref) {
     if (!sheetId || !title) return;
     if (!RECS_SOURCES[sheetId]) {
@@ -2394,7 +2398,7 @@
 
   function onCardsOver(e) {
     var g = e.target.closest ? e.target.closest('.card-google') : null;
-    if (g) showTip(g, 'Найти в Google');
+    if (g) showTip(g, g.classList.contains('card-recs') ? 'Показать похожие' : 'Найти в Google');
   }
 
   function onCardsOut(e) {
@@ -2437,13 +2441,18 @@
       renderRecsDialog();
     });
 
-    // Клик по карточке рекомендации: показать похожее для неё.
+    // Клик по карточке рекомендации: поиск в Google. Кнопка с искрами — похожее для неё.
     el.recsCards.addEventListener('click', function (e) {
-      if (e.target.closest('.card-google')) return;
       var card = e.target.closest('.card');
       if (!card) return;
+      if (e.target.closest('.card-recs')) {
+        openRecsFor(card.getAttribute('data-recs-sheet'), card.getAttribute('data-recs-title') || '', card.getAttribute('data-google') || '');
+        return;
+      }
+      if (e.target.closest('.card-google')) return;
       e.preventDefault();
-      openRecsFor(card.getAttribute('data-recs-sheet'), card.getAttribute('data-recs-title') || '', card.getAttribute('data-google') || '');
+      var href = card.getAttribute('data-google') || '';
+      if (href) window.open(href, '_blank', 'noopener');
     });
     el.recsCards.addEventListener('load', onCoverLoad, true);
     el.recsCards.addEventListener('error', onCoverError, true);
@@ -2524,7 +2533,7 @@
     el.cards.addEventListener('load', onCoverLoad, true);
     el.cards.addEventListener('error', onCoverError, true);
 
-    // Подсказка «Найти в Google» при наведении на глобус.
+    // Подсказка у кнопки на карточке.
     el.cards.addEventListener('mouseover', onCardsOver);
     el.cards.addEventListener('mouseout', onCardsOut);
 
@@ -2567,12 +2576,18 @@
         onEditClick(btn.getAttribute('data-sheet') || state.sheetId, Number(btn.getAttribute('data-edit')));
         return;
       }
-      // Глобус — обычная ссылка на Google, ей не мешаем.
-      if (e.target.closest('.card-google')) return;
       var card = e.target.closest('.card');
       if (!card) return;
+      // Кнопка с искрами — рекомендации; у книг это ссылка на Google.
+      if (e.target.closest('.card-recs')) {
+        openRecsFor(card.getAttribute('data-recs-sheet'), card.getAttribute('data-recs-title') || '', card.getAttribute('data-google') || '');
+        return;
+      }
+      if (e.target.closest('.card-google')) return;
+      // Клик по самой карточке — поиск в Google.
       e.preventDefault();
-      openRecsFor(card.getAttribute('data-recs-sheet'), card.getAttribute('data-recs-title') || '', card.getAttribute('data-google') || '');
+      var href = card.getAttribute('data-google') || '';
+      if (href) window.open(href, '_blank', 'noopener');
     });
     el.addDialog.addEventListener('close', function () { state.edit = null; hideCoverPreview(); });
     el.recsDialog.addEventListener('close', function () { hideCoverPreview(); });
