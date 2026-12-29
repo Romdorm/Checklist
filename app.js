@@ -46,6 +46,7 @@
     ownerStatus: document.getElementById('owner-status'),
     setKp: document.getElementById('set-kp'),
     setRawg: document.getElementById('set-rawg'),
+    setHardcover: document.getElementById('set-hardcover'),
     setGh: document.getElementById('set-gh'),
     settingsFile: document.getElementById('settings-file'),
     settingsFileBtn: document.getElementById('settings-file-btn'),
@@ -711,7 +712,7 @@
 
   // ---------- Ключи API, доступ владельца и добавление записей ----------
 
-  var STORE = { kp: 'collection.kpKey', rawg: 'collection.rawgKey', gh: 'collection.ghToken', theme: 'collection.theme', data: 'collection.dataCache' };
+  var STORE = { kp: 'collection.kpKey', rawg: 'collection.rawgKey', hardcover: 'collection.hardcoverToken', gh: 'collection.ghToken', theme: 'collection.theme', data: 'collection.dataCache' };
   var REPO = { owner: 'Romdorm', repo: 'Checklist', branch: 'main', ownerLogin: 'romdorm' };
   var KP_API = 'https://kinopoiskapiunofficial.tech/api';
   var SHIKI_API = 'https://shikimori.io/api/graphql';
@@ -1099,7 +1100,7 @@
   function coverSource(sheet) {
     if (sheet.id === 'films' || sheet.id === 'series') return 'kp';
     if (sheet.id === 'anime') return 'shikimori';
-    if (sheet.id === 'books') return 'bookcover';
+    if (sheet.id === 'books') return 'hardcover';
     if (sheet.id === 'pc' || sheet.id === 'console' || sheet.id === 'mobile') return 'rawg';
     return '';
   }
@@ -1126,9 +1127,26 @@
     } catch (e) { return []; }
   }
 
-  var BOOKCOVER_API = 'https://bookcover.longitood.com/bookcover';
+  var HARDCOVER_API = 'https://api.hardcover.app/v1/graphql';
 
-  // Обложки книг через bookcover-api (Goodreads): https://github.com/w3slley/bookcover-api
+  // Запрос к GraphQL API Hardcover: https://docs.hardcover.app/api/getting-started/
+  async function hardcoverQuery(token, query, variables) {
+    var auth = String(token).replace(/^Bearer\s+/i, '');
+    var res = await fetch(HARDCOVER_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', authorization: 'Bearer ' + auth },
+      body: JSON.stringify({ query: query, variables: variables || {} })
+    });
+    if (res.status === 401) throw new Error('Токен Hardcover API не подошёл.');
+    if (res.status === 403) throw new Error('У токена Hardcover API нет доступа к каталогу книг (нужно право read:catalog).');
+    if (res.status === 429) throw new Error('Hardcover API: слишком много запросов. Попробуйте позже.');
+    if (!res.ok) throw new Error('Hardcover API: HTTP ' + res.status);
+    var j = await res.json();
+    if (j && j.errors && j.errors.length) throw new Error('Hardcover API: ' + (j.errors[0].message || 'ошибка запроса'));
+    return (j && j.data) || {};
+  }
+
+  // Обложки книг через Hardcover API.
   async function searchCandidates(sheet, title, author) {
     var src = coverSource(sheet);
     if (src === 'kp') {
@@ -1193,19 +1211,26 @@
       });
       return out3;
     }
-    if (src === 'bookcover') {
+    if (src === 'hardcover') {
+      var hcKey = storeGet(STORE.hardcover);
+      if (!hcKey) throw new Error('Укажите токен Hardcover API в настройках.');
       var authorName = author || '';
-      var q = 'book_title=' + encodeURIComponent(title) + (authorName ? '&author_name=' + encodeURIComponent(authorName) : '') + '&image_size=large';
-      var resB = await fetch(BOOKCOVER_API + '?' + q);
-      if (resB.status === 404) return [];
-      if (resB.status === 429) throw new Error('Bookcover API: слишком много запросов. Попробуйте позже.');
-      if (!resB.ok) throw new Error('Bookcover API: HTTP ' + resB.status);
-      var jB = await resB.json();
-      var rawB = jB && jB.url ? String(jB.url) : '';
-      if (!rawB) return [];
-      // Goodreads: убираем размерный суффикс вида ._SX50_ — берём оригинал в полном разрешении.
-      var fullB = rawB.replace(/\._S[XY]\d+_(?=\.(?:jpe?g|png|webp))/i, '');
-      return [{ title: title, sub: authorName, img: proxied(fullB, 320), full: fullB }];
+      var d1 = await hardcoverQuery(hcKey, 'query($q: String!) { search(query: $q, query_type: "Book", per_page: 8, page: 1) { ids } }', { q: title });
+      var ids = ((d1.search && d1.search.ids) || []).map(function (x) { return parseInt(x, 10); }).filter(function (x) { return isFinite(x); }).slice(0, 8);
+      if (!ids.length) return [];
+      var d2 = await hardcoverQuery(hcKey, 'query($ids: [Int!]!) { books(where: { id: { _in: $ids } }, limit: 8) { id title image { url } contributions { author { name } } } }', { ids: ids });
+      var byId = {};
+      (d2.books || []).forEach(function (b) { byId[b.id] = b; });
+      var outB = [];
+      ids.forEach(function (id) {
+        var b = byId[id];
+        if (!b || !b.image || !b.image.url) return;
+        var url = String(b.image.url);
+        if (url.indexOf('//') === 0) url = 'https:' + url;
+        var authors = (b.contributions || []).map(function (c) { return c && c.author && c.author.name; }).filter(Boolean).join(', ');
+        outB.push({ title: b.title || title, sub: authors || authorName, img: proxied(url, 320), full: url });
+      });
+      return outB;
     }
     if (src === 'rawg') {
       var rawgKey = storeGet(STORE.rawg);
@@ -1350,7 +1375,7 @@
     el.addFields.innerHTML = parts.join('');
     var src = coverSource(sheet);
     el.addCoverBox.hidden = !src;
-    el.addCoverLabel.textContent = src === 'kp' ? 'Обложка (Kinopoisk)' : src === 'shikimori' ? 'Обложка (Shikimori)' : src === 'bookcover' ? 'Обложка (Bookcover API)' : 'Обложка (RAWG)';
+    el.addCoverLabel.textContent = src === 'kp' ? 'Обложка (Kinopoisk)' : src === 'shikimori' ? 'Обложка (Shikimori)' : src === 'hardcover' ? 'Обложка (Hardcover)' : 'Обложка (RAWG)';
     resetCoverPick();
   }
 
@@ -1740,6 +1765,7 @@
     state.pendingEdit = null;
     el.setKp.value = storeGet(STORE.kp);
     el.setRawg.value = storeGet(STORE.rawg);
+    el.setHardcover.value = storeGet(STORE.hardcover);
     el.setGh.value = storeGet(STORE.gh);
     resetSettingsFile();
     setMsg(el.settingsMsg, '');
@@ -1747,16 +1773,16 @@
     el.settingsDialog.showModal();
   }
 
-  var SETTINGS_FILE_HINT = 'JSON или строки KP=…, RAWG=…, GH=…';
+  var SETTINGS_FILE_HINT = 'JSON или строки KP=…, RAWG=…, HC=…, GH=…';
 
   function resetSettingsFile() {
     el.settingsFile.value = '';
     el.settingsFileName.textContent = SETTINGS_FILE_HINT;
   }
 
-  // Ключи из одного файла: JSON {"kp":"…","rawg":"…","gh":"…"} или строки KP=…, RAWG=…, GH=…
+  // Ключи из одного файла: JSON {"kp":"…","rawg":"…","hc":"…","gh":"…"} или строки KP=…, RAWG=…, HC=…, GH=…
   function parseKeysFromText(text) {
-    var out = { kp: '', rawg: '', gh: '' };
+    var out = { kp: '', rawg: '', hc: '', gh: '' };
     var t = String(text || '').replace(/^\uFEFF/, '').trim();
     if (!t) return out;
     function put(label, value) {
@@ -1765,6 +1791,7 @@
       if (!l || !v) return;
       if (l === 'kp' || l.indexOf('kinopoisk') !== -1) out.kp = v;
       else if (l.indexOf('rawg') !== -1) out.rawg = v;
+      else if (l === 'hc' || l.indexOf('hardcover') !== -1) out.hc = v;
       else if (l === 'gh' || l.indexOf('github') !== -1 || l.indexOf('token') !== -1) out.gh = v;
     }
     if (t.charAt(0) === '{' || t.charAt(0) === '[') {
@@ -1798,10 +1825,11 @@
       var count = 0;
       if (keys.kp) { el.setKp.value = keys.kp; count++; }
       if (keys.rawg) { el.setRawg.value = keys.rawg; count++; }
+      if (keys.hc) { el.setHardcover.value = keys.hc; count++; }
       if (keys.gh) { el.setGh.value = keys.gh; count++; }
       resetSettingsFile();
       if (!count) {
-        setMsg(el.settingsMsg, 'В файле не найдены ключи. Нужны строки KP=…, RAWG=…, GH=… или JSON с полями kp, rawg, gh.');
+        setMsg(el.settingsMsg, 'В файле не найдены ключи. Нужны строки KP=…, RAWG=…, HC=…, GH=… или JSON с полями kp, rawg, hc, gh.');
         return;
       }
       el.settingsFileName.textContent = 'Ключей из файла: ' + count;
@@ -1819,6 +1847,7 @@
     e.preventDefault();
     storeSet(STORE.kp, el.setKp.value.trim());
     storeSet(STORE.rawg, el.setRawg.value.trim());
+    storeSet(STORE.hardcover, el.setHardcover.value.trim());
     storeSet(STORE.gh, el.setGh.value.trim());
     setMsg(el.settingsMsg, '');
     if (storeGet(STORE.gh)) {
@@ -1846,9 +1875,11 @@
   function clearSettings() {
     storeSet(STORE.kp, '');
     storeSet(STORE.rawg, '');
+    storeSet(STORE.hardcover, '');
     storeSet(STORE.gh, '');
     el.setKp.value = '';
     el.setRawg.value = '';
+    el.setHardcover.value = '';
     el.setGh.value = '';
     state.owner = false;
     updateOwnerUi();

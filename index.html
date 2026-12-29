@@ -110,7 +110,7 @@
         <div class="key-file-row">
           <input id="settings-file" type="file" accept=".json,.txt,.env,application/json,text/plain" hidden>
           <button type="button" class="btn ghost small" id="settings-file-btn">Выбрать файл…</button>
-          <span class="key-file-name" id="settings-file-name">JSON или строки KP=…, RAWG=…, GH=…</span>
+          <span class="key-file-name" id="settings-file-name">JSON или строки KP=…, RAWG=…, HC=…, GH=…</span>
         </div>
       </div>
       <label class="field">
@@ -120,6 +120,10 @@
       <label class="field">
         <span>RAWG API key</span>
         <input id="set-rawg" type="password" autocomplete="off" spellcheck="false" placeholder="Ключ для обложек игр">
+      </label>
+      <label class="field">
+        <span>Hardcover API token</span>
+        <input id="set-hardcover" type="password" autocomplete="off" spellcheck="false" placeholder="Токен для обложек книг (право read:catalog)">
       </label>
       <label class="field">
         <span>GitHub token</span>
@@ -188,6 +192,6 @@
     <button class="toast-undo" id="toast-undo" type="button" hidden>Отменить</button>
   </div>
 
-  <script src="app.js?v=57" defer></script>
+  <script src="app.js?v=58" defer></script>
 </body>
 </html>
