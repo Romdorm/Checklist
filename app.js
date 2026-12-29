@@ -14,7 +14,8 @@
     addCover: null,
     edit: null,
     pendingEdit: null,
-    recs: { status: 'idle', items: [], notes: [], error: '', sig: '' }
+    recs: { status: 'idle', items: [], notes: [], error: '', sig: '' },
+    recsFocus: null
   };
 
   var collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
@@ -69,7 +70,8 @@
     coverPreview: document.getElementById('cover-preview'),
     coverPreviewImg: document.getElementById('cover-preview-img'),
     uploadBar: document.getElementById('upload-bar'),
-    recsNote: document.getElementById('recs-note')
+    recsNote: document.getElementById('recs-note'),
+    recsFocus: document.getElementById('recs-focus')
   };
   el.sortBox = el.sortSelect.closest('.toolbar-right');
 
@@ -285,15 +287,19 @@
     var chips = cardChips(sheet, row, query);
     if (showSheet) chips = '<span class="chip sheet-chip">' + esc(sheet.name) + '</span>' + chips;
     var sub = cardSub(sheet, row, query);
-    return '<a class="card" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" title="Найти в Google: ' + esc(title) + '">' +
+    var googleBtn = '<a class="card-google" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" title="Найти в Google: ' + esc(title) + '" aria-label="Найти в Google: ' + esc(title) + '">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></a>';
+    var openTitle = RECS_SOURCES[sheet.id] ? 'Показать похожие' : 'Найти в Google';
+    return '<article class="card" data-recs-sheet="' + esc(sheet.id) + '" data-recs-title="' + esc(title) + '" data-google="' + esc(href) + '">' +
       '<div class="card-art"' + artStyle + '>' +
         art +
         (chips ? '<div class="chips">' + chips + '</div>' : '') +
+        googleBtn +
         editBtn +
       '</div>' +
-      '<h2 class="card-title">' + highlight(title, query) + '</h2>' +
+      '<h2 class="card-title"><button class="card-open" type="button" title="' + openTitle + '">' + highlight(title, query) + '</button></h2>' +
       (sub ? '<p class="card-sub">' + sub + '</p>' : '') +
-    '</a>';
+    '</article>';
   }
 
   function filteredRows(sheet) {
@@ -474,6 +480,7 @@
     if (state.sheetId === RECS_ID) { renderRecsView(); return; }
     el.loading.hidden = true;
     el.recsNote.hidden = true;
+    el.recsFocus.hidden = true;
     var isTable = state.view === 'table';
     var all = state.sheetId === ALL_ID;
     var count, total, title;
@@ -519,6 +526,7 @@
 
   function selectSheet(id) {
     var sheet = id === ALL_ID || id === RECS_ID ? { id: id } : getSheet(id);
+    if (sheet.id !== RECS_ID) state.recsFocus = null;
     state.sheetId = sheet.id;
     state.sortCol = sheet.id === RECS_ID ? null : 0;
     state.sortDir = 'asc';
@@ -1711,6 +1719,9 @@
   var RECS_SOURCES = { films: 'kp', series: 'kp', anime: 'shiki', pc: 'rawg', console: 'rawg', mobile: 'rawg' };
   var RECS_CACHE_KEY = 'collection.recs';
   var RECS_LIMIT = 36;
+  var RECS_FOCUS_LIMIT = 18;
+  var RECS_CACHE_TTL = 3 * 24 * 60 * 60 * 1000;
+  var RECS_CACHE_KEEP = 12;
 
   function recsNorm(value) {
     return String(value == null ? '' : value).toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]+/g, ' ').trim();
@@ -1750,7 +1761,15 @@
         parts.push(sheet.id + '|' + formatCell(row[0]) + '|' + (rc >= 0 ? formatCell(row[rc]) : ''));
       });
     });
-    return String(hashText(parts.join('\n')));
+    var base = String(hashText(parts.join('\n')));
+    var f = state.recsFocus;
+    return f && RECS_SOURCES[f.sheetId] ? base + '|f|' + f.sheetId + '|' + recsNorm(f.title) : base;
+  }
+
+  // Активная основа: одна запись, по которой открыли рекомендации, или null.
+  function recsActiveFocus() {
+    var f = state.recsFocus;
+    return f && RECS_SOURCES[f.sheetId] && recsNorm(f.title) ? f : null;
   }
 
   // Названия, которые уже есть в коллекции.
@@ -1766,6 +1785,8 @@
   function recsBuildSeeds() {
     var seeds = [];
     var seenPerSheet = {};
+    var focus = recsActiveFocus();
+    if (focus) return [{ sheetId: focus.sheetId, title: focus.title, src: RECS_SOURCES[focus.sheetId] }];
     function push(sheetId, title) {
       var key = recsFranchise(title);
       if (!key) return;
@@ -1984,14 +2005,17 @@
     var items = [];
     var seen = {};
     var maxIdx = 0;
+    var focus = recsActiveFocus();
+    var limit = focus ? RECS_FOCUS_LIMIT : RECS_LIMIT;
+    var perSeed = focus ? limit : 3;
     groupsList.forEach(function (g) { if (g.length > maxIdx) maxIdx = g.length; });
     // По кругу: по 3 записи от каждой основы, источники чередуются.
-    for (var gi = 0; gi < maxIdx && items.length < RECS_LIMIT; gi++) {
-      for (var bi = 0; bi < groupsList.length && items.length < RECS_LIMIT; bi++) {
+    for (var gi = 0; gi < maxIdx && items.length < limit; gi++) {
+      for (var bi = 0; bi < groupsList.length && items.length < limit; bi++) {
         var grp = groupsList[bi][gi];
         if (!grp) continue;
         var taken = 0;
-        for (var ii = 0; ii < grp.items.length && taken < 3 && items.length < RECS_LIMIT; ii++) {
+        for (var ii = 0; ii < grp.items.length && taken < perSeed && items.length < limit; ii++) {
           var it = grp.items[ii];
           var key = recsNorm(it.title);
           if (!key || seen[key] || existing[key]) continue;
@@ -2004,19 +2028,32 @@
     return { items: items, notes: notes };
   }
 
+  // Кеш: по подписи хранится свой набор рекомендаций (общий и по каждой карточке).
   function recsReadCache(sig) {
     try {
       var raw = localStorage.getItem(RECS_CACHE_KEY);
       var obj = raw ? JSON.parse(raw) : null;
-      if (!obj || obj.sig !== sig || !Array.isArray(obj.items)) return null;
-      if (Date.now() - (obj.t || 0) > 3 * 24 * 60 * 60 * 1000) return null;
-      return obj;
+      var entry = obj && obj.entries && Object.prototype.hasOwnProperty.call(obj.entries, sig) ? obj.entries[sig] : null;
+      if (!entry || !Array.isArray(entry.items)) return null;
+      if (Date.now() - (entry.t || 0) > RECS_CACHE_TTL) return null;
+      return entry;
     } catch (e) { return null; }
   }
 
   function recsWriteCache(sig, res) {
     try {
-      localStorage.setItem(RECS_CACHE_KEY, JSON.stringify({ sig: sig, t: Date.now(), items: res.items, notes: res.notes || [] }));
+      var raw = localStorage.getItem(RECS_CACHE_KEY);
+      var obj = raw ? JSON.parse(raw) : null;
+      var entries = obj && obj.entries && typeof obj.entries === 'object' ? obj.entries : {};
+      var now = Date.now();
+      var keep = Object.keys(entries).filter(function (k) {
+        return entries[k] && now - (entries[k].t || 0) <= RECS_CACHE_TTL;
+      });
+      keep.sort(function (a, b) { return (entries[b].t || 0) - (entries[a].t || 0); });
+      var out = {};
+      keep.slice(0, RECS_CACHE_KEEP).forEach(function (k) { out[k] = entries[k]; });
+      out[sig] = { t: now, items: res.items, notes: res.notes || [] };
+      localStorage.setItem(RECS_CACHE_KEY, JSON.stringify({ entries: out }));
     } catch (e) { /* место кончилось — не страшно */ }
   }
 
@@ -2041,6 +2078,14 @@
     if (state.sheetId === RECS_ID) renderView();
   }
 
+  // Лист, по которому ищем похожее для готовой рекомендации.
+  function recsKindSheet(kind) {
+    if (kind === 'films') return 'films';
+    if (kind === 'series') return 'series';
+    if (kind === 'anime') return 'anime';
+    return 'pc';
+  }
+
   function recsCardHtml(it, query) {
     var suffix = it.kind === 'films' ? ' фильм' : it.kind === 'series' ? ' сериал' : it.kind === 'anime' ? ' аниме' : ' игра';
     var href = 'https://www.google.com/search?q=' + encodeURIComponent(it.title + suffix);
@@ -2053,13 +2098,31 @@
     if (it.score !== '' && it.score != null) chips.push(ratingChipHtml(it.score));
     chips.push('<span class="chip rec-src">' + esc(it.source) + '</span>');
     chips.push('<span class="chip">' + esc(it.kindLabel) + '</span>');
-    return '<a class="card rec-card" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" title="Найти в Google: ' + esc(it.title) + '">' +
+    var googleBtn = '<a class="card-google" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" title="Найти в Google: ' + esc(it.title) + '" aria-label="Найти в Google: ' + esc(it.title) + '">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></a>';
+    return '<article class="card rec-card" data-recs-sheet="' + esc(recsKindSheet(it.kind)) + '" data-recs-title="' + esc(it.title) + '" data-google="' + esc(href) + '">' +
       '<div class="card-art"' + artStyle + '>' + art +
         '<div class="chips">' + chips.join('') + '</div>' +
+        googleBtn +
       '</div>' +
-      '<h2 class="card-title">' + highlight(it.title, query) + '</h2>' +
+      '<h2 class="card-title"><button class="card-open" type="button" title="Показать похожие">' + highlight(it.title, query) + '</button></h2>' +
       '<p class="card-sub">Похоже на: «' + highlight(it.seed, query) + '»</p>' +
-    '</a>';
+    '</article>';
+  }
+
+  // Клик по карточке: показать похожее для этой записи. Для книг — поиск в Google.
+  function openRecsFor(sheetId, title, googleHref) {
+    if (!sheetId || !title) return;
+    if (!RECS_SOURCES[sheetId]) {
+      if (googleHref) window.open(googleHref, '_blank', 'noopener');
+      return;
+    }
+    state.recsFocus = { sheetId: sheetId, title: title };
+    state.query = '';
+    el.search.value = '';
+    el.clear.hidden = true;
+    if (state.sheetId === RECS_ID) renderView();
+    else selectSheet(RECS_ID);
   }
 
   function renderRecsView() {
@@ -2073,12 +2136,14 @@
     el.viewBtns.forEach(function (btn) {
       btn.setAttribute('aria-selected', btn.getAttribute('data-view') === state.view ? 'true' : 'false');
     });
-    document.title = 'Рекомендации — Моя Коллекция';
+    var focus = recsActiveFocus();
+    document.title = (focus ? 'Похоже на «' + focus.title + '»' : 'Рекомендации') + ' — Моя Коллекция';
     if (st.status !== 'ready') {
       el.cards.hidden = true;
       el.cards.innerHTML = '';
       el.empty.hidden = true;
       el.recsNote.hidden = true;
+      el.recsFocus.hidden = true;
       el.count.textContent = '';
       el.loading.hidden = false;
       if (st.status === 'error') {
@@ -2089,6 +2154,14 @@
       return;
     }
     el.loading.hidden = true;
+    if (focus) {
+      el.recsFocus.innerHTML = '<span>Похоже на: <strong>«' + esc(focus.title) + '»</strong></span>' +
+        '<button type="button" class="btn ghost small" id="recs-back">Все рекомендации</button>';
+      el.recsFocus.hidden = false;
+    } else {
+      el.recsFocus.hidden = true;
+      el.recsFocus.innerHTML = '';
+    }
     var q = state.query.trim();
     var variants = queryVariants(q);
     var items = st.items;
@@ -2172,7 +2245,16 @@
 
     el.tabs.addEventListener('click', function (e) {
       var btn = e.target.closest('.tab');
-      if (btn) selectSheet(btn.getAttribute('data-sheet'));
+      if (!btn) return;
+      var id = btn.getAttribute('data-sheet');
+      if (id === RECS_ID) state.recsFocus = null;
+      selectSheet(id);
+    });
+
+    el.recsFocus.addEventListener('click', function (e) {
+      if (!e.target.closest('#recs-back')) return;
+      state.recsFocus = null;
+      renderView();
     });
 
     el.sortSelect.addEventListener('change', function () {
@@ -2288,10 +2370,18 @@
     el.addBtn.addEventListener('click', openAdd);
     el.cards.addEventListener('click', function (e) {
       var btn = e.target.closest('.card-edit');
-      if (!btn) return;
+      if (btn) {
+        e.preventDefault();
+        e.stopPropagation();
+        onEditClick(btn.getAttribute('data-sheet') || state.sheetId, Number(btn.getAttribute('data-edit')));
+        return;
+      }
+      // Глобус — обычная ссылка на Google, ей не мешаем.
+      if (e.target.closest('.card-google')) return;
+      var card = e.target.closest('.card');
+      if (!card) return;
       e.preventDefault();
-      e.stopPropagation();
-      onEditClick(btn.getAttribute('data-sheet') || state.sheetId, Number(btn.getAttribute('data-edit')));
+      openRecsFor(card.getAttribute('data-recs-sheet'), card.getAttribute('data-recs-title') || '', card.getAttribute('data-google') || '');
     });
     el.addDialog.addEventListener('close', function () { state.edit = null; hideCoverPreview(); });
     el.settingsDialog.addEventListener('close', function () { state.pendingEdit = null; });

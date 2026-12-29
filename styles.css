@@ -95,14 +95,17 @@ main { flex: 1; width: 100%; max-width: calc(var(--wrap) + 2 * var(--gut)); marg
 /* Карточки записей */
 .cards-wrap { border-top: 1px solid var(--line); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 30px 24px; padding: 24px 20px 30px; }
-.card { display: flex; flex-direction: column; gap: 10px; min-width: 0; color: inherit; text-decoration: none; }
+.card { display: flex; flex-direction: column; gap: 10px; min-width: 0; color: inherit; text-decoration: none; cursor: pointer; }
 .card-art { position: relative; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 22px; border: 1px solid var(--line); background: rgba(var(--fg-rgb), .05); overflow: hidden; transition: transform .32s cubic-bezier(.2, .8, .2, 1), box-shadow .32s cubic-bezier(.2, .8, .2, 1); }
 .card-art .cover { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
 .card-art::after { content: ""; position: absolute; inset: 0; z-index: 1; background: radial-gradient(90% 70% at 25% 15%, rgba(255, 255, 255, .16), transparent 60%), linear-gradient(180deg, transparent 55%, rgba(0, 0, 0, .38)); pointer-events: none; }
 .card:hover .card-art { transform: translateY(-8px) scale(1.04); box-shadow: 0 0 0 3px rgba(var(--fg-rgb), .9), 0 28px 60px rgba(0, 0, 0, .5); }
-.card-edit { position: absolute; top: 8px; right: 8px; z-index: 3; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border-radius: 9px; border: 1px solid rgba(var(--fg-rgb), .16); background: rgba(8, 13, 22, .78); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: var(--frost); cursor: pointer; transition: background .2s, color .2s; }
-.card-edit:hover { background: rgba(52, 242, 232, .22); color: var(--cyan); }
-.card-edit svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.card-edit, .card-google { position: absolute; top: 8px; right: 8px; z-index: 3; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border-radius: 9px; border: 1px solid rgba(var(--fg-rgb), .16); background: rgba(8, 13, 22, .78); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: var(--frost); cursor: pointer; transition: background .2s, color .2s; }
+.card-edit:hover, .card-google:hover { background: rgba(52, 242, 232, .22); color: var(--cyan); }
+.card-edit svg, .card-google svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.card-google { left: 8px; right: auto; }
+.card-open { display: block; width: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.card-open:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; border-radius: 4px; }
 .card .mono { position: relative; z-index: 1; font: 800 clamp(42px, 5.4vw, 70px)/1 Archivo, Figtree, sans-serif; letter-spacing: -2px; color: rgba(255, 255, 255, .82); text-shadow: 0 6px 26px rgba(0, 0, 0, .35); }
 .card .chips { position: absolute; left: 10px; bottom: 10px; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100% - 20px); }
 .chip { display: inline-flex; align-items: center; max-width: 100%; padding: 4px 9px; border-radius: 8px; background: rgba(8, 13, 22, .78); border: 1px solid rgba(var(--fg-rgb), .12); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: var(--frost); font-size: 12px; font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -115,6 +118,8 @@ main { flex: 1; width: 100%; max-width: calc(var(--wrap) + 2 * var(--gut)); marg
 .chip.sheet-chip { background: rgba(52, 242, 232, .18); color: var(--cyan); }
 .chip.rec-src { background: rgba(55, 123, 182, .32); border-color: transparent; color: #d3eaff; }
 .recs-note { margin: 0; padding: 14px 20px 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.recs-focus { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 20px 0; color: var(--muted); font-size: 14px; }
+.recs-focus strong { color: var(--frost); font-weight: 600; }
 .chip.watched { background: rgba(52, 199, 89, .26); border-color: transparent; color: #b9f6ca; }
 .card-title { margin: 0; min-width: 0; color: var(--frost); font: 600 17px/1.25 Figtree, system-ui, sans-serif; overflow-wrap: anywhere; transition: color .2s; }
 .card:hover .card-title { color: var(--cyan); }
@@ -335,7 +340,7 @@ mark { background: rgba(52, 242, 232, .28); color: inherit; border-radius: 3px; 
 [data-theme="light"] .card-art::after { background: radial-gradient(90% 70% at 25% 15%, rgba(255, 255, 255, .12), transparent 60%), linear-gradient(180deg, transparent 60%, rgba(0, 0, 0, .22)); }
 [data-theme="light"] .card:hover .card-art { box-shadow: 0 0 0 3px rgba(var(--fg-rgb), .75), 0 22px 44px rgba(15, 23, 42, .18); }
 [data-theme="light"] .card .mono { color: rgba(15, 23, 42, .78); text-shadow: none; }
-[data-theme="light"] .card-edit { background: rgba(255, 255, 255, .88); }
+[data-theme="light"] .card-edit, [data-theme="light"] .card-google { background: rgba(255, 255, 255, .88); }
 [data-theme="light"] .chip { background: rgba(255, 255, 255, .92); }
 [data-theme="light"] .rating-10, [data-theme="light"] .rating-9 { background: rgba(14, 159, 151, .18); color: #0b7d76; }
 [data-theme="light"] .rating-8 { background: rgba(14, 159, 151, .12); color: #0b7d76; }
