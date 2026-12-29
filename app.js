@@ -572,13 +572,6 @@
     requestAnimationFrame(autoLoadMore);
   }
 
-  function resetCards() {
-    cardsList = [];
-    cardsShown = 0;
-    el.cards.innerHTML = '';
-    el.more.hidden = true;
-  }
-
   // Подсказка у кнопок на карточке (глобус и т. п.).
   var tipEl = null;
 
