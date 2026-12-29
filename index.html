@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=32">
+  <link rel="stylesheet" href="styles.css?v=33">
 </head>
 <body>
   <div class="upload-bar" id="upload-bar" hidden aria-hidden="true"></div>
@@ -45,10 +45,10 @@
     </div>
   </header>
 
-  <main id="table">
+  <main id="main">
     <section class="hero">
       <h1>Все записи в одном месте</h1>
-      <p class="hero-sub">Игры, фильмы и книги. Выберите лист, найдите нужное и отсортируйте таблицу.</p>
+      <p class="hero-sub">Игры, фильмы и книги. Выберите лист, найдите нужное и отсортируйте список.</p>
     </section>
 
     <section class="panel">
@@ -74,9 +74,6 @@
         <p class="recs-note" id="recs-note" hidden></p>
         <div class="loading" id="loading">Загрузка данных…</div>
         <div class="cards" id="cards" hidden></div>
-        <div class="table-wrap" id="table-wrap" hidden>
-          <table class="data-table" id="data-table"></table>
-        </div>
         <div class="empty" id="empty" hidden>
           <strong>Ничего не найдено</strong>
           <span>Попробуйте изменить запрос или выбрать другой лист.</span>
@@ -106,13 +103,6 @@
         </button>
       </header>
       <p class="modal-note">Ключи хранятся только в этом браузере (localStorage) и не записываются в файлы сайта.</p>
-      <div class="field">
-        <span>Вид записей</span>
-        <div class="view-toggle" role="tablist" aria-label="Вид">
-          <button class="view-btn" type="button" role="tab" data-view="cards" aria-selected="true">Карточки</button>
-          <button class="view-btn" type="button" role="tab" data-view="table" aria-selected="false">Таблица</button>
-        </div>
-      </div>
       <div class="field">
         <span>Загрузить ключи из файла</span>
         <div class="key-file-row">
@@ -181,6 +171,6 @@
     <button class="toast-undo" id="toast-undo" type="button" hidden>Отменить</button>
   </div>
 
-  <script src="app.js?v=52" defer></script>
+  <script src="app.js?v=53" defer></script>
 </body>
 </html>

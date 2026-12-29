@@ -5,7 +5,6 @@
     data: null,
     sheetId: null,
     query: '',
-    view: 'cards',
     sortCol: 0,
     sortDir: 'asc',
     owner: false,
@@ -32,9 +31,6 @@
     reset: document.getElementById('reset-filters'),
     count: document.getElementById('count'),
     updated: document.getElementById('updated'),
-    viewBtns: Array.prototype.slice.call(document.querySelectorAll('.view-btn')),
-    tableWrap: document.getElementById('table-wrap'),
-    dataTable: document.getElementById('data-table'),
     top: document.getElementById('top'),
     addBtn: document.getElementById('add-btn'),
     settingsBtn: document.getElementById('settings-btn'),
@@ -377,41 +373,6 @@
     el.sortDir.disabled = state.sortCol === null;
   }
 
-  function tableCellHtml(sheet, row, col, query) {
-    var value = formatCell(row[col]);
-    if (col === 0) return '<th class="t-title" scope="row">' + highlight(value, query) + '</th>';
-    if (isRatingColumn(sheet, col) && value !== '') {
-      return '<td>' + ratingChipHtml(value) + '</td>';
-    }
-    return '<td>' + highlight(value, query) + '</td>';
-  }
-
-  function tableHtml(sheet, rows, query) {
-    var coverIdx = sheet.columns.length;
-    var canEdit = !!storeGet(STORE.gh);
-    var head = '<tr><th class="t-cover" scope="col"></th>' +
-      sheet.columns.map(function (name) { return '<th scope="col">' + esc(name) + '</th>'; }).join('') +
-      (canEdit ? '<th class="t-actions" scope="col"></th>' : '') + '</tr>';
-    var body = rows.map(function (row) {
-      var title = formatCell(row[0]);
-      var cover = formatCell(row[coverIdx]);
-      var coverSrc = coverSrcFor(cover);
-      var pic = cover
-        ? '<img src="' + esc(coverSrc) + '" alt="" loading="lazy" decoding="async">'
-        : '<span class="mono" aria-hidden="true">' + esc(monogram(title)) + '</span>';
-      var editCell = canEdit
-        ? '<td class="t-actions"><button class="card-edit row-edit" type="button" data-edit="' + sheet.rows.indexOf(row) + '" aria-label="Редактировать запись" title="Редактировать">' +
-            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg></button></td>'
-        : '';
-      return '<tr data-href="' + esc(googleUrl(sheet, row)) + '" title="Найти в Google: ' + esc(title) + '">' +
-        '<td class="t-cover"><div class="t-art">' + pic + '</div></td>' +
-        sheet.columns.map(function (_, c) { return tableCellHtml(sheet, row, c, query); }).join('') +
-        editCell +
-      '</tr>';
-    }).join('');
-    return '<thead>' + head + '</thead><tbody>' + body + '</tbody>';
-  }
-
   // Записи всех листов: поиск и сортировка по названию.
   function filteredEntries() {
     var list = allEntries();
@@ -442,46 +403,12 @@
     return list;
   }
 
-  function tableHtmlAll(entries, query) {
-    var canEdit = !!storeGet(STORE.gh);
-    var head = '<tr><th class="t-cover" scope="col"></th><th scope="col">Лист</th><th scope="col">Название</th><th scope="col">Детали</th>' +
-      (canEdit ? '<th class="t-actions" scope="col"></th>' : '') + '</tr>';
-    var body = entries.map(function (e) {
-      var sheet = e.sheet, row = e.row;
-      var title = formatCell(row[0]);
-      var cover = formatCell(row[sheet.columns.length]);
-      var coverSrc = coverSrcFor(cover);
-      var pic = cover
-        ? '<img src="' + esc(coverSrc) + '" alt="" loading="lazy" decoding="async">'
-        : '<span class="mono" aria-hidden="true">' + esc(monogram(title)) + '</span>';
-      var details = [];
-      for (var c = 1; c < sheet.columns.length; c++) {
-        var v = formatCell(row[c]);
-        if (isEmptyCell(v)) continue;
-        details.push(sheet.columns[c] + ': ' + v);
-      }
-      var editCell = canEdit
-        ? '<td class="t-actions"><button class="card-edit row-edit" type="button" data-edit="' + e.idx + '" data-sheet="' + sheet.id + '" aria-label="Редактировать запись" title="Редактировать">' +
-            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg></button></td>'
-        : '';
-      return '<tr data-href="' + esc(googleUrl(sheet, row)) + '" title="Найти в Google: ' + esc(title) + '">' +
-        '<td class="t-cover"><div class="t-art">' + pic + '</div></td>' +
-        '<td class="t-sheet">' + esc(sheet.name) + '</td>' +
-        '<th class="t-title" scope="row">' + highlight(title, query) + '</th>' +
-        '<td>' + (details.length ? details.map(function (d) { return highlight(d, query); }).join(' · ') : '—') + '</td>' +
-        editCell +
-      '</tr>';
-    }).join('');
-    return '<thead>' + head + '</thead><tbody>' + body + '</tbody>';
-  }
-
   function renderView() {
     var q = state.query.trim();
     if (state.sheetId === RECS_ID) { renderRecsView(); return; }
     el.loading.hidden = true;
     el.recsNote.hidden = true;
     el.recsFocus.hidden = true;
-    var isTable = state.view === 'table';
     var all = state.sheetId === ALL_ID;
     var count, total, title;
 
@@ -490,31 +417,18 @@
       count = entries.length;
       total = state.data.totalRows;
       title = 'Всё';
-      if (isTable) {
-        el.dataTable.innerHTML = tableHtmlAll(entries, q);
-      } else {
-        el.cards.innerHTML = entries.map(function (e) { return cardHtml(e.sheet, e.row, q, e.idx, true); }).join('');
-      }
+      el.cards.innerHTML = entries.map(function (e) { return cardHtml(e.sheet, e.row, q, e.idx, true); }).join('');
     } else {
       var sheet = getSheet(state.sheetId);
       var rows = filteredRows(sheet);
       count = rows.length;
       total = sheet.rows.length;
       title = sheet.name;
-      if (isTable) {
-        el.dataTable.innerHTML = tableHtml(sheet, rows, q);
-      } else {
-        el.cards.innerHTML = rows.map(function (row) { return cardHtml(sheet, row, q, sheet.rows.indexOf(row)); }).join('');
-      }
+      el.cards.innerHTML = rows.map(function (row) { return cardHtml(sheet, row, q, sheet.rows.indexOf(row)); }).join('');
     }
 
-    el.cards.hidden = isTable || count === 0;
-    el.tableWrap.hidden = !isTable || count === 0;
+    el.cards.hidden = count === 0;
     el.empty.hidden = count !== 0;
-
-    el.viewBtns.forEach(function (btn) {
-      btn.setAttribute('aria-selected', btn.getAttribute('data-view') === state.view ? 'true' : 'false');
-    });
 
     // Счётчики.
     el.count.textContent = q || state.sortCol !== 0 || state.sortDir !== 'asc'
@@ -546,7 +460,7 @@
 
   // ---------- Ключи API, доступ владельца и добавление записей ----------
 
-  var STORE = { kp: 'collection.kpKey', rawg: 'collection.rawgKey', gh: 'collection.ghToken', view: 'collection.view', theme: 'collection.theme' };
+  var STORE = { kp: 'collection.kpKey', rawg: 'collection.rawgKey', gh: 'collection.ghToken', theme: 'collection.theme' };
   var REPO = { owner: 'Romdorm', repo: 'Checklist', branch: 'main', ownerLogin: 'romdorm' };
   var KP_API = 'https://kinopoiskapiunofficial.tech/api';
   var SHIKI_API = 'https://shikimori.io/api/graphql';
@@ -2132,10 +2046,6 @@
       loadRecs(sig);
       st = state.recs;
     }
-    el.tableWrap.hidden = true;
-    el.viewBtns.forEach(function (btn) {
-      btn.setAttribute('aria-selected', btn.getAttribute('data-view') === state.view ? 'true' : 'false');
-    });
     var focus = recsActiveFocus();
     document.title = (focus ? 'Похоже на «' + focus.title + '»' : 'Рекомендации') + ' — Моя Коллекция';
     if (st.status !== 'ready') {
@@ -2211,7 +2121,7 @@
     var host = document.querySelector('dialog[open]') || document.body;
     if (el.coverPreview.parentNode !== host) host.appendChild(el.coverPreview);
     el.coverPreview.hidden = false;
-    var art = img.closest('.card-art') || img.closest('.t-art') || img.closest('.cover-opt') || img;
+    var art = img.closest('.card-art') || img.closest('.cover-opt') || img;
     var r = art.getBoundingClientRect();
     var pw = w + 12;
     var ph = h + 12;
@@ -2235,7 +2145,6 @@
   }
 
   function bindEvents() {
-    state.view = storeGet(STORE.view) === 'table' ? 'table' : 'cards';
     applyTheme(currentTheme());
     el.themeBtn.addEventListener('click', function () {
       applyTheme(currentTheme() === 'light' ? 'dark' : 'light');
@@ -2272,34 +2181,6 @@
       state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
       renderSortDir();
       renderView();
-    });
-
-    el.viewBtns.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var view = btn.getAttribute('data-view') === 'table' ? 'table' : 'cards';
-        if (state.view === view) return;
-        state.view = view;
-        storeSet(STORE.view, view);
-        if (state.data && state.sheetId) renderView();
-        el.viewBtns.forEach(function (b) {
-          b.setAttribute('aria-selected', b.getAttribute('data-view') === state.view ? 'true' : 'false');
-        });
-      });
-    });
-
-    // Клик по строке таблицы открывает поиск в Google; клик по карандашу — редактирование.
-    el.dataTable.addEventListener('click', function (e) {
-      var btn = e.target.closest('.row-edit');
-      if (btn) {
-        e.preventDefault();
-        e.stopPropagation();
-        onEditClick(btn.getAttribute('data-sheet') || state.sheetId, Number(btn.getAttribute('data-edit')));
-        return;
-      }
-      var tr = e.target.closest('tbody tr');
-      var href = tr && tr.getAttribute('data-href');
-      if (!href) return;
-      window.open(href, '_blank', 'noopener');
     });
 
     var searchTimer = null;
@@ -2339,7 +2220,7 @@
 
     // Наведение на обложку: через 0,5 секунды показываем картинку целиком.
     document.addEventListener('mouseover', function (e) {
-      var art = e.target.closest ? e.target.closest('.card-art, .t-art, .cover-opt') : null;
+      var art = e.target.closest ? e.target.closest('.card-art, .cover-opt') : null;
       var img = art ? art.querySelector('.cover, img') : null;
       if (!img || !img.getAttribute('src') || art === previewTarget) return;
       clearTimeout(previewTimer);
@@ -2349,7 +2230,7 @@
       }, 500);
     });
     document.addEventListener('mouseout', function (e) {
-      var art = e.target.closest ? e.target.closest('.card-art, .t-art, .cover-opt') : null;
+      var art = e.target.closest ? e.target.closest('.card-art, .cover-opt') : null;
       if (!art || art !== previewTarget) return;
       if (e.relatedTarget && art.contains(e.relatedTarget)) return;
       hideCoverPreview();
