@@ -70,8 +70,12 @@
     coverPreview: document.getElementById('cover-preview'),
     coverPreviewImg: document.getElementById('cover-preview-img'),
     uploadBar: document.getElementById('upload-bar'),
+    recsDialog: document.getElementById('recs-dialog'),
+    recsTitle: document.getElementById('recs-title'),
     recsNote: document.getElementById('recs-note'),
-    recsFocus: document.getElementById('recs-focus')
+    recsFocus: document.getElementById('recs-focus'),
+    recsState: document.getElementById('recs-state'),
+    recsCards: document.getElementById('recs-cards')
   };
   el.sortBox = el.sortSelect.closest('.toolbar-right');
 
@@ -141,8 +145,6 @@
 
   // Вкладка «Всё» показывает записи всех листов вместе.
   var ALL_ID = 'all';
-  // Вкладка «Рекомендации» показывает похожие записи, которых нет в коллекции.
-  var RECS_ID = 'recs';
 
   function sheetById(id) {
     return state.data.sheets.find(function (s) { return s.id === id; }) || null;
@@ -343,19 +345,15 @@
       tabs.push('<button class="tab" type="button" role="tab" id="tab-' + sheet.id + '" aria-selected="' + (sheet.id === state.sheetId) + '" aria-controls="cards" data-sheet="' + sheet.id + '">' +
         esc(sheet.name) + '<span class="n">' + sheet.rows.length + '</span></button>');
     });
-    var recsCount = state.recs.status === 'ready' ? state.recs.items.length : 0;
-    tabs.push('<button class="tab" type="button" role="tab" id="tab-' + RECS_ID + '" aria-selected="' + (state.sheetId === RECS_ID) + '" aria-controls="cards" data-sheet="' + RECS_ID + '">Рекомендации' + (recsCount ? '<span class="n">' + recsCount + '</span>' : '') + '</button>');
     el.tabs.innerHTML = tabs.join('');
   }
 
   function renderSortSelect(sheet) {
     var options = ['<option value="">Без сортировки</option>'];
-    var isRecs = sheet.id === RECS_ID;
-    // Для рекомендаций сортировка не нужна.
-    el.sortBox.hidden = isRecs;
-    if (!isRecs && sheet.id === ALL_ID) {
+    el.sortBox.hidden = false;
+    if (sheet.id === ALL_ID) {
       options.push('<option value="0">Название</option>');
-    } else if (!isRecs) {
+    } else {
       sheet.columns.forEach(function (name, i) {
         options.push('<option value="' + i + '">' + esc(name) + '</option>');
       });
@@ -436,7 +434,7 @@
 
   // Колонки для фильтра: все, кроме названия, оценки, сезона, серии и отметки «Просмотрено».
   function filterColumns(sheet) {
-    if (!sheet || sheet.id === ALL_ID || sheet.id === RECS_ID) return [];
+    if (!sheet || sheet.id === ALL_ID) return [];
     var out = [];
     sheet.columns.forEach(function (name, col) {
       if (col === 0 || isRatingColumn(sheet, col) || name === SEASON_NAME || name === EPISODE_NAME || name === WATCHED_NAME) return;
@@ -474,7 +472,7 @@
   }
 
   function renderFilters(sheet) {
-    if (!sheet || sheet.id === RECS_ID) {
+    if (!sheet) {
       el.filters.hidden = true;
       el.filters.innerHTML = '';
       return;
@@ -569,9 +567,10 @@
   }
 
   // Картинки из кеша браузера могли загрузиться сразу, без события load.
-  function settleCovers() {
-    if (!el.cards.querySelectorAll) return;
-    var imgs = el.cards.querySelectorAll('img.cover');
+  function settleCovers(root) {
+    var host = root || el.cards;
+    if (!host.querySelectorAll) return;
+    var imgs = host.querySelectorAll('img.cover');
     for (var i = 0; i < imgs.length; i++) {
       var img = imgs[i];
       if (img.complete && img.naturalWidth > 0) {
@@ -641,10 +640,7 @@
   function renderView() {
     var q = state.query.trim();
     hideTip();
-    if (state.sheetId === RECS_ID) { renderRecsView(); return; }
     el.loading.hidden = true;
-    el.recsNote.hidden = true;
-    el.recsFocus.hidden = true;
     var all = state.sheetId === ALL_ID;
     var count, total, title, htmls;
 
@@ -677,13 +673,12 @@
   }
 
   function selectSheet(id) {
-    var sheet = id === ALL_ID || id === RECS_ID ? { id: id } : getSheet(id);
-    if (sheet.id !== RECS_ID) state.recsFocus = null;
+    var sheet = id === ALL_ID ? { id: id } : getSheet(id);
     state.sheetId = sheet.id;
     state.filters = { rating: '', cat: {} };
-    state.sortCol = sheet.id === RECS_ID ? null : 0;
+    state.sortCol = 0;
     state.sortDir = 'asc';
-    el.search.placeholder = sheet.id === RECS_ID ? 'Поиск по рекомендациям…' : 'Поиск по таблице…';
+    el.search.placeholder = 'Поиск по таблице…';
     try { history.replaceState(null, '', '#' + sheet.id); } catch (e) { /* file:// может запрещать */ }
     renderTabs();
     renderSortSelect(sheet);
@@ -2231,12 +2226,10 @@
 
   async function loadRecs(sig) {
     state.recs = { status: 'loading', items: [], notes: [], error: '', sig: sig };
-    renderTabs();
     var cached = recsReadCache(sig);
     if (cached) {
       state.recs = { status: 'ready', items: cached.items, notes: cached.notes || [], error: '', sig: sig };
-      renderTabs();
-      if (state.sheetId === RECS_ID) renderView();
+      if (el.recsDialog.open) renderRecsDialog();
       return;
     }
     try {
@@ -2246,8 +2239,7 @@
     } catch (e) {
       state.recs = { status: 'error', items: [], notes: [], error: friendlyError(e, 'ошибка'), sig: sig };
     }
-    renderTabs();
-    if (state.sheetId === RECS_ID) renderView();
+    if (el.recsDialog.open) renderRecsDialog();
   }
 
   // Лист, по которому ищем похожее для готовой рекомендации.
@@ -2281,7 +2273,7 @@
     '</article>';
   }
 
-  // Клик по карточке: показать похожее для этой записи. Для книг — поиск в Google.
+  // Клик по карточке: показать похожее в окне рекомендаций. Для книг — поиск в Google.
   function openRecsFor(sheetId, title, googleHref) {
     if (!sheetId || !title) return;
     if (!RECS_SOURCES[sheetId]) {
@@ -2289,14 +2281,11 @@
       return;
     }
     state.recsFocus = { sheetId: sheetId, title: title };
-    state.query = '';
-    el.search.value = '';
-    el.clear.hidden = true;
-    if (state.sheetId === RECS_ID) renderView();
-    else selectSheet(RECS_ID);
+    if (!el.recsDialog.open) el.recsDialog.showModal();
+    renderRecsDialog();
   }
 
-  function renderRecsView() {
+  function renderRecsDialog() {
     var sig = recsSignature();
     var st = state.recs;
     if (st.status === 'idle' || (st.status === 'ready' && st.sig !== sig)) {
@@ -2304,50 +2293,45 @@
       st = state.recs;
     }
     var focus = recsActiveFocus();
-    document.title = (focus ? 'Похоже на «' + focus.title + '»' : 'Рекомендации') + ' — Моя Коллекция';
-    if (st.status !== 'ready') {
-      hideTip();
-      resetCards();
-      el.empty.hidden = true;
-      el.recsNote.hidden = true;
-      el.recsFocus.hidden = true;
-      el.stats.hidden = true;
-      el.count.textContent = '';
-      el.loading.hidden = false;
-      if (st.status === 'error') {
-        el.loading.innerHTML = esc('Не удалось подобрать рекомендации: ' + st.error + '.') + ' <button type="button" class="btn small" id="recs-retry">Повторить</button>';
-      } else {
-        el.loading.textContent = 'Подбираем похожее…';
-      }
-      return;
-    }
-    el.loading.hidden = true;
+    el.recsTitle.textContent = focus ? 'Похоже на «' + focus.title + '»' : 'Рекомендации';
     if (focus) {
-      el.recsFocus.innerHTML = '<span>Похоже на: <strong>«' + esc(focus.title) + '»</strong></span>' +
-        '<button type="button" class="btn ghost small" id="recs-back">Все рекомендации</button>';
+      el.recsFocus.innerHTML = '<button type="button" class="btn ghost small" id="recs-back">← Все рекомендации</button>';
       el.recsFocus.hidden = false;
     } else {
       el.recsFocus.hidden = true;
       el.recsFocus.innerHTML = '';
     }
-    var q = state.query.trim();
-    var variants = queryVariants(q);
-    var items = st.items;
-    if (variants.length) {
-      items = items.filter(function (it) {
-        return matchesQuery(it.title, variants) || matchesQuery(it.seed, variants) || matchesQuery(it.source, variants) || matchesQuery(it.kindLabel, variants);
-      });
+    if (st.status !== 'ready') {
+      hideTip();
+      el.recsCards.hidden = true;
+      el.recsCards.innerHTML = '';
+      el.recsNote.hidden = true;
+      el.recsState.hidden = false;
+      if (st.status === 'error') {
+        el.recsState.innerHTML = esc('Не удалось подобрать рекомендации: ' + st.error + '.') + ' <button type="button" class="btn small" id="recs-retry">Повторить</button>';
+      } else {
+        el.recsState.textContent = 'Подбираем похожее…';
+      }
+      return;
     }
-    renderCards(items.map(function (it) { return recsCardHtml(it, q); }));
-    el.stats.hidden = true;
-    el.empty.hidden = items.length !== 0;
+    el.recsState.hidden = true;
+    el.recsState.innerHTML = '';
+    if (st.items.length) {
+      el.recsCards.innerHTML = st.items.map(function (it) { return recsCardHtml(it, ''); }).join('');
+      el.recsCards.hidden = false;
+      settleCovers(el.recsCards);
+    } else {
+      el.recsCards.hidden = true;
+      el.recsCards.innerHTML = '';
+      el.recsState.hidden = false;
+      el.recsState.textContent = 'Подходящих рекомендаций не нашлось.';
+    }
     if (st.notes && st.notes.length) {
       el.recsNote.textContent = st.notes.join(' ');
       el.recsNote.hidden = false;
     } else {
       el.recsNote.hidden = true;
     }
-    el.count.textContent = q ? 'Найдено ' + items.length + ' из ' + st.items.length : 'Рекомендаций: ' + st.items.length;
   }
 
   // ---------- Просмотр обложки целиком при наведении ----------
@@ -2393,6 +2377,31 @@
     el.coverPreview.style.top = Math.round(top) + 'px';
   }
 
+  function onCoverLoad(e) {
+    var img = e.target;
+    if (!img || img.tagName !== 'IMG' || !img.classList.contains('cover')) return;
+    img.classList.add('loaded');
+    var art = img.closest('.card-art');
+    if (art) art.classList.remove('is-loading');
+  }
+
+  function onCoverError(e) {
+    var img = e.target;
+    if (!img || img.tagName !== 'IMG' || !img.classList.contains('cover')) return;
+    var art = img.closest('.card-art');
+    if (art) { art.classList.remove('is-loading'); art.classList.add('cover-error'); }
+  }
+
+  function onCardsOver(e) {
+    var g = e.target.closest ? e.target.closest('.card-google') : null;
+    if (g) showTip(g, 'Найти в Google');
+  }
+
+  function onCardsOut(e) {
+    var g = e.target.closest ? e.target.closest('.card-google') : null;
+    if (g && !(e.relatedTarget && g.contains(e.relatedTarget))) hideTip();
+  }
+
   function bindDialogClose(dialog) {
     dialog.addEventListener('click', function (e) {
       var closer = e.target.closest('[data-close]');
@@ -2413,16 +2422,42 @@
     el.tabs.addEventListener('click', function (e) {
       var btn = e.target.closest('.tab');
       if (!btn) return;
-      var id = btn.getAttribute('data-sheet');
-      if (id === RECS_ID) state.recsFocus = null;
-      selectSheet(id);
+      selectSheet(btn.getAttribute('data-sheet'));
     });
 
     el.recsFocus.addEventListener('click', function (e) {
       if (!e.target.closest('#recs-back')) return;
       state.recsFocus = null;
-      renderView();
+      renderRecsDialog();
     });
+
+    el.recsState.addEventListener('click', function (e) {
+      if (!e.target.closest('#recs-retry')) return;
+      state.recs = { status: 'idle', items: [], notes: [], error: '', sig: '' };
+      renderRecsDialog();
+    });
+
+    // Клик по карточке рекомендации: показать похожее для неё.
+    el.recsCards.addEventListener('click', function (e) {
+      if (e.target.closest('.card-google')) return;
+      var card = e.target.closest('.card');
+      if (!card) return;
+      e.preventDefault();
+      openRecsFor(card.getAttribute('data-recs-sheet'), card.getAttribute('data-recs-title') || '', card.getAttribute('data-google') || '');
+    });
+    el.recsCards.addEventListener('load', onCoverLoad, true);
+    el.recsCards.addEventListener('error', onCoverError, true);
+    el.recsCards.addEventListener('mouseover', onCardsOver);
+    el.recsCards.addEventListener('mouseout', onCardsOut);
+    el.recsDialog.addEventListener('close', function () {
+      state.recsFocus = null;
+      hideTip();
+      el.recsCards.innerHTML = '';
+      el.recsState.hidden = true;
+      el.recsFocus.hidden = true;
+      el.recsNote.hidden = true;
+    });
+    bindDialogClose(el.recsDialog);
 
     el.sortSelect.addEventListener('change', function () {
       if (!el.sortSelect.value) {
@@ -2464,10 +2499,10 @@
       el.search.value = '';
       state.query = '';
       state.filters = { rating: '', cat: {} };
-      state.sortCol = state.sheetId === RECS_ID ? null : 0;
+      state.sortCol = 0;
       state.sortDir = 'asc';
       el.clear.hidden = true;
-      var sheet = state.sheetId === ALL_ID || state.sheetId === RECS_ID ? { id: state.sheetId } : getSheet(state.sheetId);
+      var sheet = state.sheetId === ALL_ID ? { id: state.sheetId } : getSheet(state.sheetId);
       renderSortSelect(sheet);
       renderFilters(sheet);
       renderView();
@@ -2486,29 +2521,12 @@
     el.more.addEventListener('click', appendCards);
 
     // Плавное появление обложек: картинка получает класс loaded после загрузки.
-    el.cards.addEventListener('load', function (e) {
-      var img = e.target;
-      if (!img || img.tagName !== 'IMG' || !img.classList.contains('cover')) return;
-      img.classList.add('loaded');
-      var art = img.closest('.card-art');
-      if (art) art.classList.remove('is-loading');
-    }, true);
-    el.cards.addEventListener('error', function (e) {
-      var img = e.target;
-      if (!img || img.tagName !== 'IMG' || !img.classList.contains('cover')) return;
-      var art = img.closest('.card-art');
-      if (art) { art.classList.remove('is-loading'); art.classList.add('cover-error'); }
-    }, true);
+    el.cards.addEventListener('load', onCoverLoad, true);
+    el.cards.addEventListener('error', onCoverError, true);
 
     // Подсказка «Найти в Google» при наведении на глобус.
-    el.cards.addEventListener('mouseover', function (e) {
-      var g = e.target.closest ? e.target.closest('.card-google') : null;
-      if (g) showTip(g, 'Найти в Google');
-    });
-    el.cards.addEventListener('mouseout', function (e) {
-      var g = e.target.closest ? e.target.closest('.card-google') : null;
-      if (g && !(e.relatedTarget && g.contains(e.relatedTarget))) hideTip();
-    });
+    el.cards.addEventListener('mouseover', onCardsOver);
+    el.cards.addEventListener('mouseout', onCardsOut);
 
     window.addEventListener('scroll', function () {
       el.top.classList.toggle('scrolled', window.scrollY > 8);
@@ -2537,14 +2555,7 @@
 
     window.addEventListener('hashchange', function () {
       var id = location.hash.replace('#', '');
-      if (state.data && id !== state.sheetId && (id === ALL_ID || id === RECS_ID || sheetById(id))) selectSheet(id);
-    });
-
-    // Повторный запуск подбора рекомендаций после ошибки.
-    el.loading.addEventListener('click', function (e) {
-      if (!e.target.closest('#recs-retry')) return;
-      state.recs = { status: 'idle', items: [], notes: [], error: '', sig: '' };
-      renderView();
+      if (state.data && id !== state.sheetId && (id === ALL_ID || sheetById(id))) selectSheet(id);
     });
 
     el.addBtn.addEventListener('click', openAdd);
@@ -2564,6 +2575,7 @@
       openRecsFor(card.getAttribute('data-recs-sheet'), card.getAttribute('data-recs-title') || '', card.getAttribute('data-google') || '');
     });
     el.addDialog.addEventListener('close', function () { state.edit = null; hideCoverPreview(); });
+    el.recsDialog.addEventListener('close', function () { hideCoverPreview(); });
     el.settingsDialog.addEventListener('close', function () { state.pendingEdit = null; });
     el.settingsBtn.addEventListener('click', openSettings);
     bindDialogClose(el.settingsDialog);
@@ -2641,7 +2653,7 @@
     pruneCoverCache();
     state.totalRows = data.totalRows || data.sheets.reduce(function (a, s) { return a + s.rows.length; }, 0);
     var fromHash = location.hash.replace('#', '');
-    var initial = (fromHash === ALL_ID || fromHash === RECS_ID || data.sheets.some(function (s) { return s.id === fromHash; })) ? fromHash : data.sheets[0].id;
+    var initial = (fromHash === ALL_ID || data.sheets.some(function (s) { return s.id === fromHash; })) ? fromHash : data.sheets[0].id;
     renderUpdated();
     el.loading.hidden = true;
     selectSheet(initial);

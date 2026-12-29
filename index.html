@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=34">
+  <link rel="stylesheet" href="styles.css?v=35">
 </head>
 <body>
   <div class="upload-bar" id="upload-bar" hidden aria-hidden="true"></div>
@@ -73,8 +73,6 @@
       <div class="stats" id="stats" hidden></div>
 
       <div class="cards-wrap">
-        <div class="recs-focus" id="recs-focus" hidden></div>
-        <p class="recs-note" id="recs-note" hidden></p>
         <div class="loading" id="loading">Загрузка данных…</div>
         <div class="cards" id="cards" hidden></div>
         <button class="btn ghost load-more" id="load-more" type="button" hidden>Показать ещё</button>
@@ -166,6 +164,21 @@
     </form>
   </dialog>
 
+  <dialog class="modal recs-dialog" id="recs-dialog" aria-labelledby="recs-title">
+    <div class="modal-body recs-body">
+      <header class="modal-head">
+        <h2 id="recs-title">Рекомендации</h2>
+        <button class="modal-x" type="button" data-close aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="recs-focus" id="recs-focus" hidden></div>
+      <p class="recs-note" id="recs-note" hidden></p>
+      <div class="loading recs-state" id="recs-state" hidden></div>
+      <div class="cards recs-cards" id="recs-cards" hidden></div>
+    </div>
+  </dialog>
+
   <div class="cover-preview" id="cover-preview" aria-hidden="true" hidden>
     <img id="cover-preview-img" alt="">
   </div>
@@ -175,6 +188,6 @@
     <button class="toast-undo" id="toast-undo" type="button" hidden>Отменить</button>
   </div>
 
-  <script src="app.js?v=54" defer></script>
+  <script src="app.js?v=55" defer></script>
 </body>
 </html>
