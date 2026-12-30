@@ -1,6 +1,6 @@
 {
-  "updated": "2026-12-29",
-  "totalRows": 548,
+  "updated": "2026-12-30",
+  "totalRows": 549,
   "sheets": [
     {
       "id": "pc",
@@ -453,7 +453,8 @@
         ["Хранители", "", "covers/films/hraniteli.jpg"],
         ["Брат", "", "covers/films/brat.jpg"],
         ["Брат 2", 9, "covers/films/brat-2.jpg"],
-        ["Икс", 4, "covers/films/iks.jpg"]
+        ["Икс", 4, "covers/films/iks.jpg"],
+        ["Сияние", "", "covers/films/siyanie.jpg"]
       ]
     },
     {
